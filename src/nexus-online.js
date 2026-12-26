@@ -381,7 +381,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     if (disposed || remotes.has(id)) return remotes.get(id);
     const root = cloneSkinned(assets.body.scene);
     root.scale.setScalar(0.92);
-    root.traverse((node) => { if (node.isMesh) { node.castShadow = true; node.frustumCulled = false; } });
+    root.traverse((node) => { if (node.isMesh) { node.castShadow = false; node.frustumCulled = true; } });
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
     for (const clip of assets.clips) if (["Walk", "Run", "Idle"].includes(clip.name)) actions[clip.name] = mixer.clipAction(clip);
