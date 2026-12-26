@@ -24,7 +24,7 @@ const FACTIONS = [
   ["medical-service","Emergency Medical Service","emergency","Medical response, patient transport and hospital roleplay.","A service interview and calm communication.",2],
   ["city-transit","City Transit Authority","public-service","Keep buses, routes and everyday city transport moving.","A character background and route-service interview.",1],
   ["nexus-news","Nexus News Network","media","Cover city events, interview residents and publish community stories.","A short sample story or an interview.",1],
-  ["independent-crews","Independent Crews","underworld","Fictional underground character groups focused on social stories, rivalries and reputation roleplay.","A character backstory and crew interview; keep all play fictional and within server rules.,3],
+  ["independent-crews","Independent Crews","underworld","Fictional underground character groups focused on social stories, rivalries and reputation roleplay.","A character backstory and crew interview; keep all play fictional and within server rules.",3]
 ];
 
 const DDL = [
