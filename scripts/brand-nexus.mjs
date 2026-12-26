@@ -31,7 +31,7 @@ write('index.html', html);
 // The online client starts the city only after a player is signed in.
 let loading = read('src/loading-screen.js');
 loading = replaceRequired(loading,
-  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;},\n  starting(){if(failed())return;el('boot-title').textContent='Loading city…';el('boot-launch').hidden=true;el('boot-loader').hidden=false;el('load-percent').hidden=true;root.querySelector('[role=\"progressbar\"]').hidden=true;el('start-btn').disabled=true;},",
+  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;try{if(window.NEXUSAndroid?.isEmbeddedApp?.())window.dispatchEvent(new Event('nexus-game-ready'));}catch{}},\n  starting(){if(failed())return;el('boot-title').textContent='Loading city…';el('boot-launch').hidden=true;el('boot-loader').hidden=false;el('load-percent').hidden=true;root.querySelector('[role=\"progressbar\"]').hidden=true;el('start-btn').disabled=true;},",
   "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;try{if(window.NEXUSAndroid?.isEmbeddedApp?.())window.dispatchEvent(new Event('nexus-game-ready'));}catch{}},",
   'automatic city entry in the embedded Android app');
 write('src/loading-screen.js', loading);
