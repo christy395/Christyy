@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Initial Pages deployment trigger for the nexus-rp Cloudflare project.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
