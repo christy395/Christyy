@@ -18,10 +18,11 @@ jobs:
   openrp-web:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out NEXUS RP and OpenRP source
+      - name: Check out NEXUS RP repository
         uses: actions/checkout@v6
-        with:
-          submodules: recursive
+
+      - name: Fetch only the pinned OpenRP submodule
+        run: git submodule update --init vendor/openrp
 
       - name: Set up Node.js
         uses: actions/setup-node@v4

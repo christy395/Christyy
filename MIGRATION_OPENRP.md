@@ -3,13 +3,13 @@
 ## Current migration status
 
 - OpenRP is pinned as a Git submodule at `vendor/openrp`.
-- The current Worldhood client and production Android build remain untouched for rollback.
-- A migration CI workflow builds and checks the pinned OpenRP project and publishes a temporary web artifact.
+- The existing Worldhood client and production Android build remain untouched for rollback.
+- A migration CI workflow fetches only the pinned OpenRP source, runs upstream validation and stages a NEXUS-branded web artifact.
 - Generated HTML metadata receives NEXUS RP branding; upstream source is not edited.
 
 ## What this stage proves
 
-The upstream OpenRP source can be fetched and its own type checks, tests, production smoke checks, and Wrangler dry-run can be run in CI. The web artifact is staged separately as `dist-openrp`; it does not replace the live site or the Android APK.
+The upstream OpenRP source can be fetched and its type checks, tests, production smoke checks and Wrangler dry-run can be run in CI. The web artifact is staged separately as `dist-openrp`; it does not replace the live site or Android APK.
 
 ## Remaining integration gates
 
@@ -18,13 +18,13 @@ The upstream OpenRP source can be fetched and its own type checks, tests, produc
 3. **Backend:** OpenRP's `World` Durable Object, account endpoints and WebSocket protocol are not compatible with the existing NEXUS `CityRoom`/D1 API. Deploy as a separate staging Worker first, migrate data deliberately, and never reuse or overwrite production Durable Object migrations.
 4. **Android:** the current WebView loads local files under `appassets.androidplatform.net`. OpenRP's relative API and WebSocket requests therefore need a secure configurable remote-service origin/bridge before its built assets can work inside the APK. The existing Android packager expects Worldhood-only files and must be replaced only after that bridge is implemented.
 5. **Performance:** add mobile quality tiers, reduced pixel ratio, optional shadows, and device profiling. Validate frame times and memory on actual Android phones; no FPS or 500-player capacity claim is valid without tests.
-6. **Community readiness:** add server rules, privacy/terms, moderation/report flow, support contact, status page, maintenance notices, and a staffed Discord/community process before public launch.
+6. **Community readiness:** publish rules, privacy/terms, moderation/report flow, support contact, status page and maintenance notices; staff and test the community process before public launch. See `COMMUNITY_LAUNCH.md`.
 7. **Release:** run the web workflow, Android Gradle build, install on physical devices, test account creation/chat/reconnect/update flow, then create a release candidate. Switch production only after all gates pass.
 
 ## Build the staged web client locally
 
 ```bash
-git submodule update --init --recursive
+git submodule update --init vendor/openrp
 bash scripts/build-openrp-migration.sh
 ```
 
