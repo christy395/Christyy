@@ -42,6 +42,9 @@ class MainActivity : Activity() {
 
     private lateinit var content: FrameLayout
     private lateinit var webView: WebView
+    private lateinit var fallbackPanel: LinearLayout
+    private lateinit var fallbackMessage: TextView
+    private var webViewReady = false
     private lateinit var setupPanel: LinearLayout
     private lateinit var addressInput: EditText
     private lateinit var statusText: TextView
@@ -69,9 +72,11 @@ class MainActivity : Activity() {
             .takeIf { it.isNotBlank() && validateGameUrl(it) != null }
         val startUrl = saved ?: configured
 
-        if (startUrl != null) {
+        if (startUrl != null && webViewReady) {
             addressInput.setText(startUrl)
             openGame(startUrl, save = saved == null)
+        } else if (!webViewReady) {
+            showFallback("Android could not initialise the game view. Retry or open NEXUS RP in your browser.")
         } else {
             showServerSetup()
         }
@@ -201,16 +206,6 @@ class MainActivity : Activity() {
             )
         )
 
-        webView = WebView(this)
-        configureWebView()
-        content.addView(
-            webView,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-
         setupPanel = createSetupPanel()
         content.addView(
             setupPanel,
@@ -219,6 +214,31 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        fallbackPanel = createFallbackPanel()
+        content.addView(
+            fallbackPanel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        fallbackPanel.visibility = View.GONE
+
+        try {
+            webView = WebView(this)
+            configureWebView()
+            content.addView(
+                webView, 0,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            webViewReady = true
+        } catch (error: Exception) {
+            Log.e("NEXUS-RP", "Could not create Android WebView", error)
+            showFallback("Android WebView could not start: " + (error.message ?: error.javaClass.simpleName))
+        }
     }
 
     private fun createSetupPanel(): LinearLayout {
@@ -327,6 +347,84 @@ class MainActivity : Activity() {
         return wrapper
     }
 
+    private fun createFallbackPanel(): LinearLayout {
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(26), dp(28), dp(26), dp(28))
+            setBackgroundColor(background)
+        }
+        wrapper.addView(TextView(this).apply {
+            text = "NEXUS RP COULD NOT OPEN"
+            textSize = 12f
+            letterSpacing = 0.14f
+            setTextColor(gold)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        })
+        fallbackMessage = TextView(this).apply {
+            text = "The game view stopped before the city loaded."
+            textSize = 14f
+            setTextColor(mainText)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(20))
+        }
+        wrapper.addView(
+            fallbackMessage,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        wrapper.addView(makeButton("RETRY NEXUS RP").apply {
+            setOnClickListener {
+                val target = activeGameUrl ?: preferences.getString("game_url", null)
+                    ?: BuildConfig.DEFAULT_GAME_URL
+                if (validateGameUrl(target) != null && webViewReady) openGame(target, save = false)
+                else showServerSetup()
+            }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        wrapper.addView(makeButton("OPEN IN BROWSER", isSecondary = true).apply {
+            setOnClickListener { openGameInBrowser() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(9)
+        })
+        wrapper.addView(makeButton("SERVER SETTINGS", isSecondary = true).apply {
+            setOnClickListener { showServerSetup() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(9)
+        })
+        return wrapper
+    }
+
+    private fun showFallback(message: String) {
+        if (!::fallbackPanel.isInitialized || !::fallbackMessage.isInitialized) {
+            statusText.text = "NEXUS RP · " + message
+            return
+        }
+        fallbackMessage.text = message
+        statusText.text = "NEXUS RP · Game view unavailable"
+        setupPanel.visibility = View.GONE
+        if (::webView.isInitialized) webView.visibility = View.GONE
+        fallbackPanel.visibility = View.VISIBLE
+        reloadButton.visibility = View.GONE
+    }
+
+    private fun openGameInBrowser() {
+        val target = activeGameUrl ?: preferences.getString("game_url", null)
+            ?: BuildConfig.DEFAULT_GAME_URL
+        val valid = validateGameUrl(target)
+        if (valid == null) {
+            showServerSetup()
+            return
+        }
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(valid)))
+        }.onFailure { error ->
+            Toast.makeText(this, "Could not open your browser: " + (error.message ?: "unknown error"), Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun makeButton(label: String, isSecondary: Boolean = false): Button {
         return Button(this).apply {
             text = label
@@ -347,6 +445,7 @@ class MainActivity : Activity() {
         webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -398,6 +497,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 statusText.text = "NEXUS RP · Connected"
                 reloadButton.visibility = View.VISIBLE
+                fallbackPanel.visibility = View.GONE
                 rendererRecoveryCount = 0
             }
 
@@ -405,7 +505,6 @@ class MainActivity : Activity() {
                 view: WebView?,
                 detail: RenderProcessGoneDetail?
             ): Boolean {
-                statusText.text = "Game view stopped · Recovering…"
                 val urlToRestore = activeGameUrl
                 runCatching {
                     (view?.parent as? ViewGroup)?.removeView(view)
@@ -414,25 +513,33 @@ class MainActivity : Activity() {
 
                 if (!isFinishing && !isDestroyed && rendererRecoveryCount < 1) {
                     rendererRecoveryCount++
-                    webView = WebView(this@MainActivity)
-                    configureWebView()
-                    content.addView(
-                        webView, 0,
-                        FrameLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
+                    try {
+                        webView = WebView(this@MainActivity)
+                        configureWebView()
+                        content.addView(
+                            webView, 0,
+                            FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
                         )
-                    )
-                    if (urlToRestore != null) {
-                        webView.postDelayed({
-                            if (!isFinishing && !isDestroyed) webView.loadUrl(urlToRestore)
-                        }, 350)
-                    } else {
-                        statusText.text = "Game view stopped · Tap SERVER to reconnect"
+                        webViewReady = true
+                        if (urlToRestore != null) {
+                            webView.postDelayed({
+                                if (!isFinishing && !isDestroyed) runCatching { webView.loadUrl(urlToRestore) }
+                                    .onFailure { showFallback("The game view could not recover: " + (it.message ?: "unknown error")) }
+                            }, 350)
+                        } else {
+                            showFallback("The game view stopped. Retry or open NEXUS RP in your browser.")
+                        }
+                    } catch (error: Exception) {
+                        webViewReady = false
+                        Log.e("NEXUS-RP", "WebView recovery failed", error)
+                        showFallback("The game view could not recover: " + (error.message ?: error.javaClass.simpleName))
                     }
                 } else {
-                    statusText.text = "Game view stopped again · Tap SERVER to reconnect"
-                    reloadButton.visibility = View.GONE
+                    webViewReady = false
+                    showFallback("The game renderer stopped again. Try opening NEXUS RP in your browser.")
                 }
                 return true
             }
@@ -443,7 +550,7 @@ class MainActivity : Activity() {
                 errorResponse: android.webkit.WebResourceResponse?
             ) {
                 if (request?.isForMainFrame == true) {
-                    statusText.text = "Server error · HTTP ${errorResponse?.statusCode ?: "unknown"}"
+                    showFallback("The NEXUS RP website returned a server error. Check your connection or open the game in your browser.")
                 }
             }
 
@@ -453,12 +560,7 @@ class MainActivity : Activity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    statusText.text = "Connection problem · Check your internet or server address"
-                    Toast.makeText(
-                        this@MainActivity,
-                        "NEXUS RP could not load. Check your connection and try again.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    showFallback("NEXUS RP could not load. Check your internet connection, then retry or open it in your browser.")
                 }
             }
 
@@ -468,7 +570,7 @@ class MainActivity : Activity() {
                 error: android.net.http.SslError?
             ) {
                 handler?.cancel()
-                statusText.text = "Secure connection failed"
+                showFallback("The secure connection to NEXUS RP failed. Check your device date, time and internet connection.")
             }
         }
         webView.setDownloadListener { url, _, _, _, _ ->
@@ -518,16 +620,27 @@ class MainActivity : Activity() {
         activeGameUrl = url
         if (save) preferences.edit().putString("game_url", url).apply()
         addressInput.setText(url)
+        if (!webViewReady || !::webView.isInitialized) {
+            showFallback("Android WebView is not ready. Try browser mode or check your Android WebView app.")
+            return
+        }
         setupPanel.visibility = View.GONE
+        fallbackPanel.visibility = View.GONE
         webView.visibility = View.VISIBLE
         statusText.text = "Connecting to NEXUS RP…"
         reloadButton.visibility = View.VISIBLE
-        webView.loadUrl(url)
+        runCatching { webView.loadUrl(url) }.onFailure { error ->
+            Log.e("NEXUS-RP", "Unable to load game URL", error)
+            showFallback("NEXUS RP could not start: " + (error.message ?: error.javaClass.simpleName))
+        }
     }
 
     private fun showServerSetup() {
-        webView.stopLoading()
-        webView.visibility = View.GONE
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.visibility = View.GONE
+        }
+        fallbackPanel.visibility = View.GONE
         setupPanel.visibility = View.VISIBLE
         reloadButton.visibility = View.GONE
         statusText.text = "Set your game address"
@@ -556,9 +669,13 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         updateExecutor.shutdownNow()
-        webView.stopLoading()
-        webView.loadUrl("about:blank")
-        webView.destroy()
+        if (::webView.isInitialized) {
+            runCatching {
+                webView.stopLoading()
+                webView.loadUrl("about:blank")
+                webView.destroy()
+            }.onFailure { Log.w("NEXUS-RP", "WebView cleanup failed", it) }
+        }
         super.onDestroy()
     }
 }
