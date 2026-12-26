@@ -1,8 +1,6 @@
 package com.nexusrp.mobile
 
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.webkit.JavascriptInterface
@@ -14,23 +12,30 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.webkit.WebViewAssetLoader
 import java.io.ByteArrayInputStream
-import java.io.FilterInputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.FileNotFoundException
 
 private const val APP_ASSET_DOMAIN = "appassets.androidplatform.net"
 
 /**
- * NEXUS RP Android game client.
+ * Standalone NEXUS RP Android client.
  *
- * The HTML/JavaScript game interface is packaged inside the APK and served from
- * AndroidX WebViewAssetLoader's secure local origin. Only large city data and
- * optional 3D models are fetched from the static asset host; accounts and
- * multiplayer continue to use the NEXUS RP API.
+ * The game page, Three.js engine, Helsinki world data, models, materials and
+ * fonts are packaged in the APK and served from a secure local app origin.
+ * No hosted game webpage or static game-file server is required at runtime.
+ * Accounts, saved progress and live multiplayer still use the online API.
  */
 class MainActivity : android.app.Activity() {
     private lateinit var gameView: WebView
-    private val gameAssetOrigin: String get() = BuildConfig.DEFAULT_GAME_URL.trimEnd('/')
+
+    private fun errorResponse(status: Int, reason: String, message: String): WebResourceResponse =
+        WebResourceResponse(
+            "text/plain",
+            "utf-8",
+            status,
+            reason,
+            mapOf("Cache-Control" to "no-store"),
+            ByteArrayInputStream(message.toByteArray(Charsets.UTF_8))
+        )
 
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -38,21 +43,21 @@ class MainActivity : android.app.Activity() {
             .addPathHandler("/", WebViewAssetLoader.PathHandler { path ->
                 val relativePath = path.removePrefix("/")
                 if (relativePath.isBlank() || relativePath.split('/').any { it == ".." }) {
-                    null
+                    errorResponse(403, "Forbidden", "Invalid local game asset path.")
                 } else {
                     try {
-                        val input = this@MainActivity.assets.open("game/$relativePath")
-                        val mimeType = mimeTypeFor(relativePath)
-                        val encoding = if (
-                            mimeType.startsWith("text/") ||
-                            mimeType.contains("json") ||
-                            mimeType.contains("javascript") ||
-                            mimeType.contains("xml")
-                        ) "utf-8" else null
-                        WebResourceResponse(mimeType, encoding, input)
-                    } catch (_: java.io.FileNotFoundException) {
-                        // Let the request continue to the remote asset fallback below.
-                        null
+                        val input = assets.open("game/$relativePath")
+                        WebResourceResponse(
+                            mimeTypeFor(relativePath),
+                            encodingFor(relativePath),
+                            input
+                        )
+                    } catch (_: FileNotFoundException) {
+                        errorResponse(
+                            404,
+                            "Game asset not found",
+                            "A required NEXUS RP game file is missing from this app build: $relativePath"
+                        )
                     }
                 }
             })
@@ -73,6 +78,10 @@ class MainActivity : android.app.Activity() {
         gameView = WebView(this).apply {
             setBackgroundColor(android.graphics.Color.rgb(7, 17, 24))
             setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
+
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
@@ -82,8 +91,13 @@ class MainActivity : android.app.Activity() {
             settings.allowContentAccess = false
             settings.javaScriptCanOpenWindowsAutomatically = false
             settings.setSupportMultipleWindows(false)
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
+            settings.displayZoomControls = false
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.userAgentString = settings.userAgentString + " NEXUSRP-Android"
+
             addJavascriptInterface(NexusAndroidBridge(), "NEXUSAndroid")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
@@ -92,16 +106,9 @@ class MainActivity : android.app.Activity() {
                     request: WebResourceRequest
                 ): WebResourceResponse? {
                     val uri = request.url
-                    assetLoader.shouldInterceptRequest(uri)?.let { return it }
-
-                    // The app shell is local. Missing city/map/model files are fetched
-                    // from the static asset origin without navigating to its website.
-                    if (
-                        uri.scheme == "https" &&
-                        uri.host == APP_ASSET_DOMAIN &&
-                        request.method.equals("GET", ignoreCase = true)
-                    ) {
-                        return fetchRemoteGameAsset(uri)
+                    if (uri.scheme == "https" && uri.host == APP_ASSET_DOMAIN) {
+                        return assetLoader.shouldInterceptRequest(uri)
+                            ?: errorResponse(404, "Not Found", "Local game file not found.")
                     }
                     return super.shouldInterceptRequest(view, request)
                 }
@@ -111,12 +118,9 @@ class MainActivity : android.app.Activity() {
                     request: WebResourceRequest
                 ): Boolean {
                     val uri = request.url
-                    if (uri.scheme == "https" && uri.host == APP_ASSET_DOMAIN) return false
-                    if (uri.scheme == "https") {
-                        openExternal(uri)
-                        return true
-                    }
-                    return true
+                    // Keep all page navigation inside the packaged game. External
+                    // websites are not used as a fallback for missing game assets.
+                    return !(uri.scheme == "https" && uri.host == APP_ASSET_DOMAIN)
                 }
 
                 override fun onReceivedError(
@@ -126,12 +130,26 @@ class MainActivity : android.app.Activity() {
                 ) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        Log.e("NEXUS-RP", "Game page load failed: ${error.description}")
+                        Log.e("NEXUS-RP", "Local game page load failed: ${error.description}")
                         Toast.makeText(
                             this@MainActivity,
-                            "NEXUS RP could not open. Check your internet connection and retry.",
+                            "NEXUS RP could not start. Please reinstall the latest app build.",
                             Toast.LENGTH_LONG
                         ).show()
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest,
+                    response: WebResourceResponse
+                ) {
+                    super.onReceivedHttpError(view, request, response)
+                    if (response.statusCode >= 400) {
+                        Log.e(
+                            "NEXUS-RP",
+                            "Game asset returned HTTP ${response.statusCode}: ${request.url.path}"
+                        )
                     }
                 }
 
@@ -142,7 +160,7 @@ class MainActivity : android.app.Activity() {
                     Log.e("NEXUS-RP", "Game renderer exited; crashed=${detail.didCrash()}")
                     Toast.makeText(
                         this@MainActivity,
-                        "The 3D game used too much memory. Close other apps and reopen NEXUS RP.",
+                        "The 3D game ran out of graphics memory. Close other apps and reopen NEXUS RP.",
                         Toast.LENGTH_LONG
                     ).show()
                     return true
@@ -154,85 +172,20 @@ class MainActivity : android.app.Activity() {
         gameView.loadUrl("https://$APP_ASSET_DOMAIN/index.html")
     }
 
-    private fun openExternal(uri: Uri) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-            .onFailure { Log.w("NEXUS-RP", "Could not open external link", it) }
-    }
-
-    private fun fetchRemoteGameAsset(uri: Uri): WebResourceResponse {
-        var connection: HttpURLConnection? = null
-        return try {
-            val target = URL(
-                gameAssetOrigin + (uri.encodedPath ?: "/") +
-                    (uri.encodedQuery?.let { "?$it" } ?: "")
-            )
-            connection = (target.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 15_000
-                readTimeout = 120_000
-                instanceFollowRedirects = true
-                setRequestProperty("Accept", "*/*")
-                setRequestProperty("Accept-Encoding", "identity")
-                connect()
-            }
-
-            val status = connection.responseCode
-            val stream = if (status in 200..299) {
-                connection.inputStream
-            } else {
-                connection.errorStream ?: ByteArrayInputStream(ByteArray(0))
-            }
-            val contentType = connection.contentType.orEmpty()
-            val mimeType = contentType.substringBefore(';').trim().ifBlank {
-                mimeTypeFor(uri.lastPathSegment.orEmpty())
-            }
-            val encoding = if (
-                mimeType.startsWith("text/") ||
-                mimeType.contains("json") ||
-                mimeType.contains("javascript") ||
-                mimeType.contains("xml")
-            ) "utf-8" else null
-            val headers = linkedMapOf<String, String>()
-            connection.getHeaderField("Cache-Control")?.let { headers["Cache-Control"] = it }
-            connection.getHeaderField("ETag")?.let { headers["ETag"] = it }
-            connection.getHeaderField("Last-Modified")?.let { headers["Last-Modified"] = it }
-            connection.getHeaderField("Content-Length")?.let { headers["Content-Length"] = it }
-
-            val activeConnection = connection
-            val managedStream = object : FilterInputStream(stream) {
-                override fun close() {
-                    try {
-                        super.close()
-                    } finally {
-                        activeConnection.disconnect()
-                    }
-                }
-            }
-            WebResourceResponse(
-                mimeType,
-                encoding,
-                status,
-                connection.responseMessage?.ifBlank { "OK" } ?: "OK",
-                headers,
-                managedStream
-            )
-        } catch (error: Exception) {
-            connection?.disconnect()
-            Log.w("NEXUS-RP", "Game asset request failed: ${uri.encodedPath}", error)
-            WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                503,
-                "Service Unavailable",
-                mapOf("Cache-Control" to "no-store"),
-                ByteArrayInputStream("NEXUS RP asset server is unavailable.".toByteArray())
-            )
-        }
+    private fun encodingFor(fileName: String): String? {
+        val mime = mimeTypeFor(fileName)
+        return if (
+            mime.startsWith("text/") ||
+            mime.contains("json") ||
+            mime.contains("javascript") ||
+            mime.contains("xml")
+        ) "utf-8" else null
     }
 
     private fun mimeTypeFor(fileName: String): String = when {
+        fileName.endsWith(".html", ignoreCase = true) -> "text/html"
         fileName.endsWith(".json", ignoreCase = true) -> "application/json"
-        fileName.endsWith(".js", ignoreCase = true) -> "text/javascript"
+        fileName.endsWith(".js", ignoreCase = true) || fileName.endsWith(".mjs", ignoreCase = true) -> "text/javascript"
         fileName.endsWith(".css", ignoreCase = true) -> "text/css"
         fileName.endsWith(".svg", ignoreCase = true) -> "image/svg+xml"
         fileName.endsWith(".png", ignoreCase = true) -> "image/png"
@@ -240,6 +193,8 @@ class MainActivity : android.app.Activity() {
         fileName.endsWith(".webp", ignoreCase = true) -> "image/webp"
         fileName.endsWith(".woff2", ignoreCase = true) -> "font/woff2"
         fileName.endsWith(".ttf", ignoreCase = true) -> "font/ttf"
+        fileName.endsWith(".wasm", ignoreCase = true) -> "application/wasm"
+        fileName.endsWith(".xml", ignoreCase = true) -> "application/xml"
         else -> "application/octet-stream"
     }
 
