@@ -214,7 +214,12 @@ async function api(req,env,url){
     if(!await rateLimit(req,env,name.toLowerCase()))return fail(429,"Too many attempts. Try again later.");
     const id=crypto.randomUUID(),hash=await hashPassword(pass);
     try{await env.DB.prepare("INSERT INTO nexus_users(id,username,username_key,password_hash) VALUES(?,?,?,?)").bind(id,name,name.toLowerCase(),hash).run();}
-    catch{return fail(409,"That username is already taken.");}
+    catch(error){
+      const reason=String(error?.message||error);
+      if(/UNIQUE constraint failed:\s*nexus_users\.(username_key|username)\b/i.test(reason))return fail(409,"That username is already taken.");
+      console.error("NEXUS RP account registration insert failed:",reason);
+      throw error;
+    }
     return respond({token:await signToken(id,env)},201);
   }
   if(path==="/api/auth/login"&&method==="POST"){
