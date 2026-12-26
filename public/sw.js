@@ -1,6 +1,6 @@
 const GAME_CACHE = "nexus-rp-game-assets-v1";
 const DOWNLOAD_HEADER = "x-nexus-asset-download";
-const GAME_PATHS = ["/assets/", "/data/", "/models/", "/materials/", "/fonts/"];
+const GAME_PATHS = ["/assets/", "/cities/", "/data/", "/models/", "/materials/", "/fonts/"];
 
 function cacheKeyFor(requestUrl) {
   const url = new URL(requestUrl);
