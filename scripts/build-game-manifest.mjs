@@ -27,7 +27,7 @@ async function collect(folder) {
     if (!entry.isFile()) continue;
     const path = relative(root, absolute).split(sep).join("/");
     const first = path.split("/")[0];
-    if (!rootFiles.has(path) && !runtimeFolders.has(first)) continue;
+    if (!rootFiles.has(path) && !runtimeFolders.has(first) && path !== "cities/index.json") continue;
     const [bytes, info] = await Promise.all([readFile(absolute), stat(absolute)]);
     const asset = { url: "/" + path, size: info.size, sha256: createHash("sha256").update(bytes).digest("hex") };
     if (versionedRoots.has(first)) {
@@ -45,6 +45,7 @@ async function collect(folder) {
 const assets = (await collect(root)).sort((a, b) => a.url.localeCompare(b.url));
 if (!assets.some((asset) => asset.url === "/index.html")) throw new Error("Built game index.html is missing.");
 if (!assets.some((asset) => asset.url.startsWith("/data/"))) throw new Error("Default city data was not found in the build.");
+if (!assets.some((asset) => asset.url === "/cities/index.json")) throw new Error("The city index was not found in the build.");
 const totalBytes = assets.reduce((sum, asset) => sum + asset.size, 0);
 for (const asset of assets) {
   const path = asset.url.slice(1);
