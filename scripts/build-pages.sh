@@ -32,6 +32,9 @@ NODE
 
 npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 npm ci --no-fund
+# Apply only fixes allowed by the declared semver ranges, then fail the build
+# if any moderate-or-higher advisory remains. This avoids forced major upgrades.
+npm audit fix --no-fund
 npm audit --audit-level=moderate
 npm run build
 node "$WORK/build-game-manifest.mjs" "$WORK/worldhood/dist"
