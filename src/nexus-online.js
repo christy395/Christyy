@@ -571,7 +571,10 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   }
 
   function paintInstallProgress(received, total, filesDone, filesTotal, message) {
-    const percent = total ? Math.min(100, Math.floor(received / total * 100)) : 100;
+    const allFilesVerified = filesTotal > 0 && filesDone >= filesTotal;
+    const rawPercent = total ? Math.floor(received / total * 100) : (allFilesVerified ? 100 : 0);
+    // Never display 100% while even one manifest entry is missing or unverified.
+    const percent = Math.min(allFilesVerified ? 100 : 99, rawPercent);
     el("nexus-install-fill").style.width = percent + "%";
     el("nexus-install-percent").textContent = percent + "%";
     el("nexus-install-size").textContent = formatBytes(received) + " / " + formatBytes(total);
