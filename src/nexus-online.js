@@ -57,6 +57,24 @@ const css = `
 .nexus-faction-admin{margin-top:12px;padding-top:10px;border-top:1px solid #394b52}
 .nexus-faction-review{padding:9px 0;border-bottom:1px solid #263943}
 .nexus-faction-review strong{display:block;color:#eaf0ed;font-size:12px}.nexus-faction-review p{margin:4px 0;color:#aab9bd;font-size:11px;line-height:1.4}
+.nexus-family-panel{max-height:52vh;overflow:auto;padding-right:3px}
+.nexus-family-card,.nexus-family-current,.nexus-admin-account{margin:8px 0;padding:10px 11px;border:1px solid #30434d;border-radius:9px;background:#0c1820}
+.nexus-family-card h3{margin:2px 0 5px;color:#f0f4f1;font-size:14px}.nexus-family-card p,.nexus-admin-account p{margin:4px 0;color:#a9bbc0;font-size:11px;line-height:1.45}
+.nexus-family-current{border-left:3px solid #c4a56c;background:#17232b}.nexus-family-current strong{display:block;color:#f4efe4;font-size:13px}
+.nexus-family-current small{display:block;margin-top:4px;color:#aebdc2}
+.nexus-family-form{display:grid;gap:7px;margin:8px 0;padding:10px;border:1px solid #4c5a50;border-radius:9px;background:#17232b}
+.nexus-family-form input,.nexus-family-form textarea,.nexus-admin-account input,.nexus-admin-account select{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #344b57;border-radius:7px;background:#09141c;color:#edf4f4;font:12px Inter,system-ui,sans-serif}
+.nexus-family-form textarea{min-height:44px;resize:vertical}
+.nexus-family-feedback{min-height:18px;color:#d8bd87;font-size:11px;line-height:1.4}
+.nexus-family-list,.nexus-family-members,.nexus-family-applications,.nexus-admin-accounts,.nexus-admin-families{display:grid;gap:7px}
+.nexus-family-card button,.nexus-family-current button,.nexus-family-form button,.nexus-admin-account button{margin-top:6px;padding:7px 9px;font-size:10px}
+.nexus-family-card button:disabled{background:#293a41;color:#9babad}
+.nexus-family-review{padding:8px 0;border-bottom:1px solid #263943}.nexus-family-review p{margin:4px 0;color:#aab9bd;font-size:11px;line-height:1.4}
+.nexus-family-review-actions{display:flex;gap:6px}.nexus-family-review-actions button{padding:6px 9px;font-size:10px}
+.nexus-org-work{margin:9px 0;padding:10px;border:1px solid #344952;border-radius:9px;background:#13232b}.nexus-org-work strong{color:#e7d4ae;font-size:11px}
+.nexus-admin-panel{max-height:55vh;overflow:auto;padding-right:3px}.nexus-admin-account strong{display:block;color:#f0f4f1;font-size:12px}
+.nexus-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
+.nexus-admin-account button{width:100%}
 .nexus-faction-review-actions{display:flex;gap:6px}.nexus-faction-review-actions button{padding:6px 9px;font-size:10px}.nexus-faction-review-actions button.reject{background:#34434a;color:#e3e9e7}
 @media(max-width:700px){.nexus-mobile-app-link{display:flex}.nexus-auth-layer{place-items:start center;padding:12px}.nexus-auth-card{grid-template-columns:1fr;min-height:0;border-radius:13px}.nexus-auth-story{padding:21px 21px 14px;border-right:0;border-bottom:1px solid #31434a}.nexus-auth-story-copy{margin:22px 0 13px}.nexus-auth-story h1{font-size:34px}.nexus-auth-story-copy>p{font-size:12px}.nexus-auth-details{margin-top:14px}.nexus-auth-story-foot{display:none}.nexus-auth-side{padding:23px 21px}.nexus-auth-side-head{margin-bottom:19px}.nexus-auth-side h2{font-size:24px}.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}}
 @media(min-width:701px) and (max-height:650px){.nexus-auth-card{min-height:0}.nexus-auth-story,.nexus-auth-side{padding:24px 30px}.nexus-auth-story-copy{margin:24px 0}.nexus-auth-story h1{font-size:38px}}
@@ -149,7 +167,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     <div class="nexus-hud-head"><span class="nexus-hud-brand">NEXUS RP</span><span id="nexus-online-status" class="nexus-hud-status">Connecting…</span></div>
     <div id="nexus-hud-meta" class="nexus-hud-meta"></div>
     <div class="nexus-level-card"><div class="nexus-level-row"><strong id="nexus-level-title">LEVEL 1</strong><span id="nexus-level-xp">0 / 500 XP</span></div><div class="nexus-level-track"><span id="nexus-level-fill"></span></div><small id="nexus-level-next" class="nexus-level-next">500 XP to Level 2</small></div>
-    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
+    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="families">Families</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-main-admin-button" data-panel="main-admin" hidden>Main Admin</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
     <div class="nexus-hud-panel" id="nexus-jobs-panel">
       <select id="nexus-job-select"></select><small id="nexus-job-description">Choose a civilian job.</small>
       <div class="nexus-hud-actions" style="margin-top:8px"><button type="button" id="nexus-job-start">Start shift</button><button type="button" class="secondary" id="nexus-job-complete">Complete shift</button><button type="button" class="secondary" id="nexus-job-cancel">Cancel</button></div>
@@ -162,11 +180,44 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       <label for="nexus-faction-note" class="nexus-faction-kicker">Application introduction</label>
       <textarea id="nexus-faction-note" class="nexus-faction-note" maxlength="280" placeholder="Introduce your character and why they fit this organization…"></textarea>
       <div id="nexus-faction-feedback" class="nexus-faction-feedback" role="status"></div>
+      <div class="nexus-org-work">
+        <strong>Organization service shift · Earn Dollar + XP</strong>
+        <small id="nexus-org-work-status">Join an organization to work a department shift.</small>
+        <div class="nexus-hud-actions" style="margin-top:8px"><button type="button" id="nexus-org-work-start">Start shift</button><button type="button" class="secondary" id="nexus-org-work-complete">Complete shift</button></div>
+      </div>
       <div id="nexus-faction-list" class="nexus-faction-list"></div>
       <section id="nexus-faction-admin" class="nexus-faction-admin" hidden>
         <div class="nexus-faction-kicker">Staff Desk · Pending Applications</div>
         <div id="nexus-faction-admin-list"></div>
       </section>
+    </div>
+    <div class="nexus-hud-panel nexus-family-panel" id="nexus-families-panel">
+      <div class="nexus-faction-kicker">Government House · Family Register</div>
+      <div id="nexus-family-current" class="nexus-family-current"><strong>No family joined</strong><small>Create a family with the Family Registrar or apply to an existing family.</small></div>
+      <div id="nexus-family-create-wrap" class="nexus-family-form" hidden>
+        <strong>Create a family · 5,000,000 Dollar</strong>
+        <input id="nexus-family-name" maxlength="24" placeholder="Family name">
+        <input id="nexus-family-tag" maxlength="5" placeholder="Family tag · 2–5 letters/numbers">
+        <textarea id="nexus-family-description" maxlength="180" placeholder="Short family description"></textarea>
+        <button type="button" id="nexus-family-create">Create family · 5,000,000 Dollar</button>
+      </div>
+      <div id="nexus-family-feedback" class="nexus-family-feedback" role="status"></div>
+      <div class="nexus-faction-kicker">Families in NEXUS City</div>
+      <div id="nexus-family-list" class="nexus-family-list"></div>
+      <section id="nexus-family-members-section" hidden>
+        <div class="nexus-faction-kicker">Family members</div><div id="nexus-family-members" class="nexus-family-members"></div>
+      </section>
+      <section id="nexus-family-applications-section" hidden>
+        <div class="nexus-faction-kicker">Join requests · Owner desk</div><div id="nexus-family-applications" class="nexus-family-applications"></div>
+      </section>
+      <button type="button" class="secondary" id="nexus-family-leave" hidden>Leave family</button>
+    </div>
+    <div class="nexus-hud-panel nexus-admin-panel" id="nexus-main-admin-panel">
+      <div class="nexus-faction-kicker">Main Admin · City control</div>
+      <small>Manage player wallets and remove families. Money changes are recorded in the admin audit log.</small>
+      <div class="nexus-faction-kicker">Player accounts</div><div id="nexus-admin-accounts" class="nexus-admin-accounts"></div>
+      <div class="nexus-faction-kicker" style="margin-top:12px">Family management</div><div id="nexus-admin-families" class="nexus-admin-families"></div>
+      <div id="nexus-admin-feedback" class="nexus-family-feedback" role="status"></div>
     </div>
     <div class="nexus-hud-panel" id="nexus-chat-panel">
       <div id="nexus-chat-log" class="nexus-chat-log" aria-live="polite"></div>
@@ -198,7 +249,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const totalXp = Math.max(0, Number(c.xp) || 0);
     const xpInLevel = totalXp % 500;
     const remainingXp = 500 - xpInLevel;
-    el("nexus-hud-meta").textContent = c.name + " · Cash $" + c.cash.toLocaleString() + " · Bank $" + c.bank.toLocaleString();
+    el("nexus-hud-meta").textContent = c.name + " · Dollar $" + c.cash.toLocaleString() + " · Bank $" + c.bank.toLocaleString();
+    el("nexus-main-admin-button").hidden = !profile?.user?.isMainAdmin;
     el("nexus-level-title").textContent = "LEVEL " + level;
     el("nexus-level-xp").textContent = xpInLevel + " / 500 XP";
     el("nexus-level-fill").style.width = ((xpInLevel / 500) * 100) + "%";
@@ -331,7 +383,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     for (const job of data.jobs) {
       const option = document.createElement("option");
       option.value = job.key;
-      option.textContent = job.label + " · $" + job.reward;
+      option.textContent = job.label + " · " + Number(job.reward).toLocaleString() + " Dollar";
       select.append(option);
     }
     const selected = data.jobs.find((job) => job.key === select.value) || data.jobs[0];
@@ -387,6 +439,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   let installController = null;
   let deferredInstallPrompt = null;
   let installerNext = "game";
+  let familyRegistrarMode = false;
 
   const formatBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
@@ -671,7 +724,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       const result = await api("/jobs/complete", { method: "POST", body: "{}" });
       profile = result.profile;
       setMeta();
-      el("nexus-job-status").textContent = "Shift paid: $" + result.payout + " · +" + result.xp + " XP";
+      el("nexus-job-status").textContent = "Shift paid: " + result.payout.toLocaleString() + " Dollar · +" + result.xp + " XP";
       await loadJobs();
     } catch (error) { el("nexus-job-status").textContent = error.message; }
   });
