@@ -15,7 +15,7 @@ function replaceExactly(before, after, label) {
 // skip the expensive post pipeline for mobile clients to reduce GPU/CPU load.
 replaceExactly(
   "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
-  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.6:.75),target:nexusMobileMode?34:18,relax:nexusMobileMode?26:13});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?42:18,relax:nexusMobileMode?36:13});",
   "mobile adaptive resolution"
 );
 replaceExactly(
@@ -37,7 +37,7 @@ replaceExactly(
 
 // Keep Android responsive on the account screen: the city simulation and
 // renderer do no per-frame work until the player has successfully entered.
-// Once driving, cap mobile rendering at 30 FPS to reduce sustained GPU load.
+// Once driving, cap mobile rendering at about 24 FPS to reduce sustained GPU load.
 replaceExactly(
   "function frame(now){",
   "let nexusMobileFrameTimestamp=0;\nfunction frame(now){",
@@ -45,7 +45,7 @@ replaceExactly(
 );
 replaceExactly(
   "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;",
-  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<33)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<42)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
   "mobile idle and 30 FPS frame gate"
 );
 
