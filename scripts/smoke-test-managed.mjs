@@ -72,6 +72,17 @@ async function newPlayer(label) {
   if (!Array.isArray(factions.factions) || factions.factions.length < 5) throw new Error("Faction catalog is unavailable.");
   if (!Array.isArray(jobs.jobs) || jobs.jobs.length < 3) throw new Error("Civilian job catalog is unavailable.");
   if (confirmed.character.level !== 1 || factions.level !== 1) throw new Error("New characters should start at level 1.");
+  if (confirmed.character.cash !== 100000 || confirmed.character.bank !== 500000) throw new Error("New character Dollar wallet and bank defaults are incorrect.");
+  const families = await api("/api/families", "GET", undefined, registered.token);
+  if (!Array.isArray(families.families) || families.membership !== null) throw new Error("Family directory did not initialise correctly.");
+  const organizationWork = await fetch(API + "/api/organization-work", {
+    headers: { authorization: "Bearer " + registered.token }
+  });
+  if (organizationWork.status !== 409) throw new Error("A player without an organization must not start organization work.");
+  const adminAccounts = await fetch(API + "/api/admin/accounts", {
+    headers: { authorization: "Bearer " + registered.token }
+  });
+  if (adminAccounts.status !== 403) throw new Error("Main Admin account controls are not protected.");
   const cityHall = factions.factions.find((faction) => faction.slug === "city-hall");
   if (!cityHall || Number(cityHall.min_level) < 2) throw new Error("Organisation minimum-level data is unavailable.");
   const blockedResponse = await fetch(API + "/api/factions/city-hall/apply", {
@@ -93,6 +104,24 @@ const tokenB = await newPlayer("Bravo");
 const a = await connect(tokenA);
 const b = await connect(tokenB);
 try {
+  const createFar = await fetch(API + "/api/families/create", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + tokenA },
+    body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated location-gate test." })
+  });
+  if (createFar.status !== 403) throw new Error("Family creation must require the live Government House registrar location.");
+  a.ws.send(JSON.stringify({ type: "position", state: { x: 78.5, z: 61.5, heading: 0, speed: 0, mode: "walk", running: false } }));
+  b.ws.send(JSON.stringify({ type: "position", state: { x: 12, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const createWithoutFunds = await fetch(API + "/api/families/create", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + tokenA },
+    body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated family-creation payment test." })
+  });
+  const insufficientFunds = await createWithoutFunds.json().catch(() => ({}));
+  if (createWithoutFunds.status !== 409 || !String(insufficientFunds.error || "").includes("5,000,000")) {
+    throw new Error("Family creation at the registrar must require 5,000,000 Dollar.");
+  }
   a.ws.send(JSON.stringify({ type: "position", state: { x: 10, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
   b.ws.send(JSON.stringify({ type: "position", state: { x: 12, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
   const [snapshotA, snapshotB] = await Promise.all([
@@ -109,6 +138,9 @@ try {
     api: "healthy",
     accountsAndCharacters: "passed",
     jobsAndFactions: "passed",
+    familiesAndDollarEconomy: "passed",
+    adminEndpointsProtected: "passed",
+    governmentHouseAndFamilyFeeGates: "passed",
     realtimeTwoPlayerPresence: "passed",
     crossPlayerChat: "passed",
     reportedOnline: health.onlinePlayers,
