@@ -22,7 +22,7 @@ import android.widget.Toast
  * it hands the game URL to the user's installed browser instead.
  */
 class MainActivity : Activity() {
-    private val background = Color.rgb(11, 21, 28)
+    private val backgroundColor = Color.rgb(11, 21, 28)
     private val panel = Color.rgb(20, 35, 43)
     private val gold = Color.rgb(197, 165, 117)
     private val mainText = Color.rgb(241, 238, 230)
@@ -35,8 +35,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = backgroundColor
+        window.navigationBarColor = backgroundColor
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildLauncher()
     }
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(26), dp(30), dp(26), dp(26))
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColor)
         }
 
         val top = LinearLayout(this).apply {
