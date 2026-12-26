@@ -48,6 +48,53 @@ jobs:
       - name: Build installable debug APK
         working-directory: android-app
         run: gradle :app:assembleDebug --no-daemon --stacktrace -PNEXUS_GAME_URL="${NEXUS_GAME_URL}"
+      - name: Verify MainActivity is packaged in the APK
+        shell: bash
+        run: |
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          FOUND=false
+          while IFS= read -r dex; do
+            if unzip -p "$APK" "$dex" | strings | grep -Fq 'com/nexusrp/mobile/MainActivity'; then
+              FOUND=true
+              break
+            fi
+          done < <(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\\.dex
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-rp-android-apk
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Prepare APK and update metadata
+        shell: bash
+        run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk NEXUS-RP.apk
+          cat > nexus-update.json <<EOF
+          {
+            "versionCode": $NEXUS_VERSION_CODE,
+            "versionName": "$NEXUS_VERSION_NAME",
+            "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
+            "message": "A new NEXUS RP update is available. Download the latest version."
+          }
+          EOF
+      - name: Publish stable Android APK download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="$(printf 'NEXUS RP Android beta.\\nVersion name: %s\\nVersion code: %s\\nThe app is a native launcher and opens the online NEXUS RP game in the installed browser. Requires Android 8.0+ and internet. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release edit android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
+          else
+            gh release create android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
+          fi
+          gh release upload android-latest NEXUS-RP.apk nexus-update.json --clobber
+)
+          if [ "$FOUND" != true ]; then
+            echo "::error::com.nexusrp.mobile.MainActivity is missing from the APK DEX files."
+            exit 1
+          fi
+          echo "Verified com.nexusrp.mobile.MainActivity is present in $APK."
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
