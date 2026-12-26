@@ -323,7 +323,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     if (socket) socket.close();
     for (const remote of remotes.values()) { scene.remove(remote.root); scene.remove(remote.car); }
     remotes.clear();
-    hud.remove();
+    hud.hidden = true;
     auth.hidden = false;
     auth.querySelector("#nexus-auth-form").hidden = false;
     auth.querySelector("#nexus-character-form").hidden = true;

@@ -379,11 +379,11 @@ wss.on("connection", (socket) => {
       const now = Date.now();
       if (socket.lastPositionAt && now - socket.lastPositionAt < 70) return;
       const next = normalizePosition(message.state);
-      if (!next) return;
+      if (!next || Math.abs(next.speed) > movementLimit(next.mode)) return;
       const previous = socket.player;
       if (socket.lastPositionAt) {
         const elapsed = Math.min(1.5, Math.max(0.05, (now - socket.lastPositionAt) / 1000));
-        const maximum = movementLimit(next.mode) * elapsed + 8;
+        const maximum = movementLimit(next.mode) * elapsed + 1.5;
         if (Math.hypot(next.x - previous.x, next.z - previous.z) > maximum) return;
       }
       Object.assign(socket.player, next);
