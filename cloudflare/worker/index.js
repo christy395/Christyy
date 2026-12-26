@@ -351,8 +351,8 @@ async function api(req,env,url){
   if(path==="/api/families/create"&&method==="POST"){
     if(!uid)return fail(401,"Please sign in again.");
     const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
-    const b=await bodyJson(req),name=String(b.name||"").trim().replace(/\\s+/g," "),tag=String(b.tag||"").trim().toUpperCase(),description=String(b.description||"").trim().slice(0,180);
-    if(!/^[\\p{L}0-9][\\p{L}0-9 '-]{2,23}$/u.test(name))return fail(400,"Family name must be 3–24 characters.");
+    const b=await bodyJson(req),name=String(b.name||"").trim().replace(/\s+/g," "),tag=String(b.tag||"").trim().toUpperCase(),description=String(b.description||"").trim().slice(0,180);
+    if(!/^[\p{L}0-9][\p{L}0-9 '-]{2,23}$/u.test(name))return fail(400,"Family name must be 3–24 characters.");
     if(!/^[A-Z0-9]{2,5}$/.test(tag))return fail(400,"Family tag must be 2–5 letters or numbers.");
     const position=await env.CITY_ROOMS.getByName("city-main").getPlayerPosition(p.character.id);
     if(!position||position.mode!=="walk"||Math.abs(Number(position.speed)||0)>.6||Math.hypot(position.x-78.5,position.z-61.5)>11)return fail(403,"Visit the Family Registrar NPC at Government House and speak to them on foot to create a family.");
