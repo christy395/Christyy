@@ -96,7 +96,7 @@ class MainActivity : Activity() {
                 val downloadUrl = metadata.optString("downloadUrl", "")
                 val downloadUri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
                 if (latestCode <= BuildConfig.VERSION_CODE || latestName.isBlank() ||
-                    downloadUri?.scheme != "https" || downloadUri.host != "github.com"
+                    downloadUri == null || downloadUri.scheme != "https" || downloadUri.host != "github.com"
                 ) return@execute
 
                 runOnUiThread {
