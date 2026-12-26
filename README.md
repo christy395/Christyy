@@ -1,34 +1,50 @@
 # NEXUS RP
 
-**NEXUS RP — standalone 3D city preview.**
+**NEXUS RP — an online 3D roleplay prototype.**
 
-This repository packages the open-source [Worldhood](https://github.com/worldhood/worldhood) city project as the visual foundation for NEXUS RP, with a NEXUS branding layer and Docker deployment.
+This repository packages the open-source [Worldhood](https://github.com/worldhood/worldhood) 3D city project as the visual foundation, with NEXUS RP branding and an experimental online roleplay layer.
 
-## Clone the complete source
+## Current game foundation
 
-```bash
-git clone --recurse-submodules https://github.com/christy395/Christyy.git
-cd Christyy
-```
+- A detailed browser-based 3D city built with Three.js.
+- Driving, walking, bicycle and scooter travel.
+- Existing city traffic, pedestrians, transit, shops and conversations from the Worldhood foundation.
+- Android-friendly touch controls.
+- NEXUS RP identity and Docker deployment.
 
-If you cloned without submodules, run `git submodule update --init --recursive`.
+## Online roleplay systems in this milestone
 
-The `worldhood/` submodule is pinned to upstream commit `04d55256545ed3498ad893a203df2cdb1a0dac78`.
+- Account registration and sign-in.
+- One saved character per account.
+- Password hashing and signed login tokens.
+- Persistent character wallet, bank balance, level and XP.
+- Shared online player positions with remote character and vehicle rendering.
+- Shared city text chat.
+- Starter civilian shift framework: taxi, parcel courier, bus driver, roadside mechanic, shop assistant and cycle courier.
+- PostgreSQL persistence for accounts, characters, completed shifts and wallet ledger.
+- WebSocket real-time connection with a configurable online connection cap.
 
-## Included
-
-- Worldhood's existing 3D city, vehicles, pedestrians, and driving/walking experience.
-- Its Android-friendly touch controls.
-- NEXUS RP title and visual-branding overrides.
-- Docker preview image.
-- GitHub Actions workflow to build and publish the image to GitHub Container Registry.
-
-## Current limitations
-
-This is a **branded visual prototype**, not a finished roleplay server. Upstream Worldhood currently describes the game as single-player. This repository does not add internet multiplayer, player accounts, saved characters, persistent economy, jobs, housing progression, or 200-player capacity. Do not advertise those features as working until implemented and load-tested.
-
-No GTA V or FiveM installation is required.
+The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives, job-specific vehicles, housing, player-owned vehicles, inventory, businesses, organizations, administration tools, voice chat, mobile APK packaging and full moderation are not included yet.
 
 ## Build and host
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). The container serves the static game client; it is not a multiplayer game server.
+The GitHub Actions workflow builds two containers:
+
+- Web client: `ghcr.io/christy395/christyy:latest`
+- Online API: `ghcr.io/christy395/christyy-api:latest`
+
+See [DEPLOYMENT.md](DEPLOYMENT.md). The online stack uses PostgreSQL, a Node.js API, WebSockets and Nginx. The database is not exposed publicly.
+
+## Important capacity note
+
+`MAX_ONLINE_PLAYERS=200` is a server-side connection cap, not proof that the game can sustain 200 concurrent players. Real capacity depends on CPU, RAM, database performance, network quality, update rate and client rendering. Run controlled load tests and fix bottlenecks before announcing a 200-player launch.
+
+This remains an experimental roleplay prototype, not a finished production MMO. The 3D city is still based on the upstream Worldhood city data and game systems; it is not a newly built GTA-sized city. No GTA V or FiveM installation is required.
+
+## Development checks
+
+```sh
+node --test server/rules.test.js
+```
+
+The frontend Docker build runs `npm ci` and `npm run build` against the pinned upstream revision.

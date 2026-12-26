@@ -1,58 +1,80 @@
-# NEXUS RP preview deployment
+# NEXUS RP online deployment
 
-## What gets built
+## Services
 
-GitHub Actions builds the pinned Worldhood client, applies the NEXUS RP branding script, and publishes a Docker image to:
+The deployment has three containers:
 
-`ghcr.io/christy395/christyy:latest`
+- `web`: NEXUS RP browser game, served by Nginx on port 8080.
+- `api`: account, character, wallet, civilian shift, leaderboard and WebSocket service.
+- `db`: PostgreSQL database with a persistent Docker volume.
 
-The image serves the static browser game with Nginx. **It does not run an online multiplayer backend.** Upstream Worldhood is currently single-player. This is for an owner preview of the current city and controls only.
+Only the web container publishes a host port. Nginx proxies `/api/` and `/realtime` to the internal API service. PostgreSQL is not published to the internet.
 
-## 1. Let GitHub build the image
+## 1. Build images with GitHub Actions
 
-After the workflow `Build and publish NEXUS RP preview` completes successfully, open the repository's Packages page. If the container package is private, change its visibility to Public so your VPS can pull it without credentials.
+The workflow `Build and publish NEXUS RP` checks the server rule tests and builds both images:
 
-## 2. Install Docker on the Linux VPS
+- `ghcr.io/christy395/christyy:latest`
+- `ghcr.io/christy395/christyy-api:latest`
 
-Install Docker Engine and the Docker Compose plugin using the official instructions for your Linux distribution.
+Open the repository's Actions page and confirm the newest run is green. In GitHub Packages, set both container packages to Public if the VPS will pull them without registry credentials. Otherwise configure Docker login on the host.
 
-## 3. Start the preview
+## 2. Create the deployment folder
 
-From a folder on the VPS, download `docker-compose.server.yml` from this repository, then run:
+On the Linux host:
 
-```bash
-docker compose -f docker-compose.server.yml pull
-docker compose -f docker-compose.server.yml up -d
+```sh
+mkdir -p /opt/nexus-rp
+cd /opt/nexus-rp
+curl -L https://raw.githubusercontent.com/christy395/Christyy/main/docker-compose.server.yml -o docker-compose.yml
 ```
 
-The preview listens on port 8080:
+Create the environment file:
+
+```sh
+cat > .env <<'EOF'
+POSTGRES_PASSWORD=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
+JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS_LONG
+MAX_ONLINE_PLAYERS=200
+EOF
+```
+
+Generate secrets on the host with `openssl rand -hex 32`, then replace both placeholder values. Keep `.env` private and never commit it to GitHub.
+
+## 3. Start the stack
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail=100 api web db
+```
+
+The web client listens on:
 
 ```
 http://YOUR_SERVER_IP:8080
 ```
 
-Put it behind your HTTPS reverse proxy or Cloudflare Tunnel before sharing publicly. This preview has no player login or account system.
+Put HTTPS in front of port 8080 using your preferred reverse proxy or hosting platform. Do not publish the PostgreSQL port or API port directly.
 
-## Update after a new image is published
+## 4. Verify the API
 
-```bash
-docker compose -f docker-compose.server.yml pull
-docker compose -f docker-compose.server.yml up -d
+After HTTPS is configured, open `https://YOUR_GAME_DOMAIN/api/health`. A healthy response contains `ok: true` and the current online count.
+
+Register a test account, create a character, connect from a second browser/device, and test player visibility and chat. Test a civilian shift and confirm the wallet/XP changes persist after signing out and back in.
+
+## 5. Update
+
+After a successful new Actions run:
+
+```sh
+docker compose pull
+docker compose up -d
 ```
 
-## Local build (optional)
+## Capacity and current feature limits
 
-```bash
-docker build -t nexus-rp:preview .
-docker run -d --name nexus-rp-preview --restart unless-stopped -p 8080:80 nexus-rp:preview
-```
+The default connection cap is 200, but it is only a limit enforced by the server. It does not demonstrate that the deployment can handle 200 players smoothly. The API snapshots nearby players at 10 updates per second and limits remote visibility to 600 metres; this still needs real load testing on the chosen host.
 
-A 1-vCPU/2-GB VPS may struggle to build the large 3D project. The GitHub Actions runner performs the build; the VPS only downloads and serves the finished image.
-
-## Android testing
-
-Open the HTTPS site in Chrome on Android. Worldhood's existing mobile controls are part of the upstream client. Test on several devices; graphics quality and frame rate vary by device.
-
-## Updating upstream
-
-The Dockerfile pins Worldhood to a specific commit for repeatable builds. Review upstream changes, license, and asset notices before changing `WORLDHOOD_COMMIT`.
+The current civilian shift payout is time-gated and server-recorded, but route completion is not validated yet. Housing, owned vehicle persistence, inventory, full economy systems, organizations, moderation/admin interfaces, voice, and native Android app packaging are not part of this milestone. Do not announce those systems as live until they are implemented and tested.

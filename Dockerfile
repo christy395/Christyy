@@ -9,6 +9,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY scripts/brand-nexus.mjs /app/scripts/brand-nexus.mjs
+COPY src/nexus-online.js /app/worldhood/src/nexus-online.js
 
 RUN git init /app/worldhood \
     && git -C /app/worldhood remote add origin https://github.com/worldhood/worldhood.git \

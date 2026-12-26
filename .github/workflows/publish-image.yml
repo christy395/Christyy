@@ -1,4 +1,4 @@
-name: Build and publish NEXUS RP preview
+name: Build and publish NEXUS RP
 
 on:
   push:
@@ -7,7 +7,12 @@ on:
       - "Dockerfile"
       - "nginx.conf"
       - "scripts/**"
+      - "src/**"
+      - "server/**"
       - "docker-compose.yml"
+      - "docker-compose.server.yml"
+      - "README.md"
+      - "DEPLOYMENT.md"
       - ".github/workflows/publish-image.yml"
   workflow_dispatch:
 
@@ -16,11 +21,19 @@ permissions:
   packages: write
 
 jobs:
-  build-and-publish:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test online server rules
+        run: node --test server/rules.test.js
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -32,8 +45,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Prepare image tags
-        id: meta
+      - name: Prepare web image tags
+        id: web-meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/christy395/christyy
@@ -41,12 +54,32 @@ jobs:
             type=raw,value=latest
             type=sha,format=short
 
-      - name: Build and push image
+      - name: Build and publish web client
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.web-meta.outputs.tags }}
+          labels: ${{ steps.web-meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prepare API image tags
+        id: api-meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/christy395/christyy-api
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Build and publish online API
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          file: ./server/Dockerfile
+          push: true
+          tags: ${{ steps.api-meta.outputs.tags }}
+          labels: ${{ steps.api-meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

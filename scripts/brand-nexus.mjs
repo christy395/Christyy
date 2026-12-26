@@ -37,6 +37,9 @@ let main = read('src/main.js');
 if (!main.includes("import './nexus-brand.css';")) {
   main += "\nimport './nexus-brand.css';\n";
 }
+main = replaceRequired(main, "import {updateWorldhoodBrand} from './worldhood-brand.js';", "import {updateWorldhoodBrand} from './worldhood-brand.js';\nimport {createNexusOnline} from './nexus-online.js';", 'online client import');
+main = replaceRequired(main, 'const scene=new THREE.Scene();', 'const scene=new THREE.Scene();\nconst nexusOnline=createNexusOnline({scene,getActor:()=>travel?.actor||car,getMode:()=>travel?.mode||\'car\'});', 'online client initialization');
+main = replaceRequired(main, 'if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);}', 'nexusOnline.update(dt,{active:started&&!paused&&!mapOpen&&!!travel,actor:travel?.actor||car,mode:travel?.mode||\'car\',running:!!travel?.sprint});\n  if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);}', 'online client frame update');
 write('src/main.js', main);
 
 const css = `
