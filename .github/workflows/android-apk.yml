@@ -20,8 +20,6 @@ permissions:
 jobs:
   android-apk:
     runs-on: ubuntu-latest
-    env:
-      NEXUS_GAME_URL: ${{ vars.NEXUS_GAME_URL || 'https://nexus-rp.pages.dev' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -65,7 +63,7 @@ jobs:
 
       - name: Build installable debug APK
         working-directory: android-app
-        run: gradle :app:assembleDebug --no-daemon --stacktrace -PNEXUS_GAME_URL="$NEXUS_GAME_URL"
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Verify the bundled game client is inside the APK
         shell: bash
@@ -74,7 +72,14 @@ jobs:
           test -f "$APK"
           unzip -Z1 "$APK" | grep -Fxq "assets/game/index.html"
           unzip -Z1 "$APK" | grep -Eq "^assets/game/assets/[^/]+\\.js$"
-          echo "Verified the NEXUS RP game interface and engine are bundled in the APK."
+          unzip -Z1 "$APK" | grep -Fxq "assets/game/data/city.pack"
+          unzip -Z1 "$APK" | grep -Fxq "assets/game/data/buildings3d-index.json"
+          unzip -Z1 "$APK" | grep -Fxq "assets/game/cities/index.json"
+          unzip -Z1 "$APK" | grep -Eq "^assets/game/models/.+"
+          unzip -Z1 "$APK" | grep -Eq "^assets/game/materials/.+"
+          unzip -Z1 "$APK" | grep -Eq "^assets/game/fonts/.+"
+          echo "Verified the standalone NEXUS RP game and Helsinki world assets are bundled in the APK."
+          du -h "$APK"
 
       - name: Verify MainActivity is packaged in the APK
         shell: bash
@@ -119,7 +124,7 @@ jobs:
             "versionCode": $NEXUS_VERSION_CODE,
             "versionName": "$NEXUS_VERSION_NAME",
             "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
-            "message": "The NEXUS RP game client is included in the app. Internet is required for city data and online play."
+            "message": "The NEXUS RP game and Helsinki city assets are included in the app. Internet is required for accounts and online play."
           }
           EOF
 
@@ -127,7 +132,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe game interface and Three.js engine are bundled in the APK and run inside the app. City data, accounts and multiplayer require internet. Requires Android 8.0+. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
+          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe game interface, Three.js engine and Helsinki city assets are bundled in the APK and run inside the app. Accounts and multiplayer require internet. Requires Android 8.0+. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
           if gh release view android-latest >/dev/null 2>&1; then
             gh release edit android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
           else
