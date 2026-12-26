@@ -14,7 +14,7 @@ import java.util.Locale
 
 internal data class NexusGameAsset(val path: String, val cacheUrl: String, val size: Long, val sha256: String)
 internal data class NexusGameManifest(val version: String, val assets: List<NexusGameAsset>, val rawJson: String)
-internal data class NexusGameUpdate(val manifest: NexusGameManifest, val changedAssets: List<NexusGameAsset>, val totalBytes: Long)
+internal data class NexusGameUpdate(val manifest: NexusGameManifest, val changedAssets: List<NexusGameAsset>, val removedAssets: List<String>, val totalBytes: Long)
 
 /** Downloads only changed game files and verifies each file before activating it. */
 internal class GameAssetUpdater(context: Context) {
@@ -41,11 +41,13 @@ internal class GameAssetUpdater(context: Context) {
         val remote = readRemoteManifest()
         val hashes = local.assets.associate { it.path to it.sha256 }
         val changed = remote.assets.filter { hashes[it.path] != it.sha256 }
-        val sameAssets = local.assets.size == remote.assets.size && changed.isEmpty()
-        if (remote.version == local.version && sameAssets) return null
+        val remotePaths = remote.assets.mapTo(HashSet()) { it.path }
+        val removed = local.assets.map { it.path }.filterNot { it in remotePaths }
+        // A version-label-only manifest change is not a game update.
+        if (changed.isEmpty() && removed.isEmpty()) return null
         val total = changed.sumOf { it.size }
         if (total > MAX_UPDATE_BYTES) throw IllegalStateException("The game update is too large.")
-        return NexusGameUpdate(remote, changed, total)
+        return NexusGameUpdate(remote, changed, removed, total)
     }
 
     fun applyUpdate(update: NexusGameUpdate, isCancelled: () -> Boolean, onProgress: (Long, Long, String) -> Unit) {
@@ -53,6 +55,8 @@ internal class GameAssetUpdater(context: Context) {
         stagingDir.deleteRecursively()
         backupDir.deleteRecursively()
         if (activeDir.exists()) activeDir.copyRecursively(stagingDir, overwrite = true) else stagingDir.mkdirs()
+        // Remove obsolete files from the staged copy, never from active files.
+        for (path in update.removedAssets) File(stagingDir, path).delete()
 
         var downloaded = 0L
         try {
@@ -70,12 +74,6 @@ internal class GameAssetUpdater(context: Context) {
 
             val pendingManifest = File(updateRoot, "manifest.pending")
             pendingManifest.writeText(update.manifest.rawJson, Charsets.UTF_8)
-            if (update.changedAssets.isEmpty()) {
-                replaceFile(pendingManifest, installedManifestFile)
-                stagingDir.deleteRecursively()
-                return
-            }
-
             var hadActive = false
             if (activeDir.exists()) {
                 if (!activeDir.renameTo(backupDir)) throw IllegalStateException("Could not prepare the current game files.")
