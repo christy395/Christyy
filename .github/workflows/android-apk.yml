@@ -5,7 +5,11 @@ on:
     branches: [main]
     paths:
       - "android-app/**"
+      - "src/**"
+      - "scripts/**"
+      - "public/**"
       - ".github/workflows/android-apk.yml"
+      - ".gitmodules"
       - "README.md"
       - "DEPLOYMENT.md"
   workflow_dispatch:
@@ -21,6 +25,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build and bundle the local NEXUS RP game client
+        run: bash scripts/prepare-android-game.sh
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -54,6 +66,15 @@ jobs:
       - name: Build installable debug APK
         working-directory: android-app
         run: gradle :app:assembleDebug --no-daemon --stacktrace -PNEXUS_GAME_URL="$NEXUS_GAME_URL"
+
+      - name: Verify the bundled game client is inside the APK
+        shell: bash
+        run: |
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          unzip -Z1 "$APK" | grep -Fxq "assets/game/index.html"
+          unzip -Z1 "$APK" | grep -Eq "^assets/game/assets/[^/]+\\.js$"
+          echo "Verified the NEXUS RP game interface and engine are bundled in the APK."
 
       - name: Verify MainActivity is packaged in the APK
         shell: bash
@@ -98,7 +119,7 @@ jobs:
             "versionCode": $NEXUS_VERSION_CODE,
             "versionName": "$NEXUS_VERSION_NAME",
             "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
-            "message": "A new NEXUS RP update is available. Download the latest version."
+            "message": "The NEXUS RP game client is included in the app. Internet is required for city data and online play."
           }
           EOF
 
