@@ -35,7 +35,7 @@ const css = `
 .nexus-pwa-button{display:none!important}.nexus-pwa-button.visible{display:block!important}
 .nexus-mobile-app-link{display:none;align-items:center;gap:11px;margin:0 0 18px;padding:11px 13px;border:1px solid #806d4e;border-radius:8px;background:linear-gradient(110deg,#27332f,#17252a);color:#f0e8d7;text-decoration:none}.nexus-mobile-app-link>span:first-child{display:grid;place-items:center;width:31px;height:31px;border-radius:7px;background:#c0a274;color:#1b211f;font-size:19px;font-weight:900}.nexus-mobile-app-link strong,.nexus-mobile-app-link small{display:block}.nexus-mobile-app-link strong{font-size:11px;letter-spacing:.07em}.nexus-mobile-app-link small{margin-top:3px;color:#aebbb4;font-size:10px}
 .nexus-hud{position:fixed;z-index:10010;top:12px;right:12px;width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid #4d8293;border-radius:15px;background:rgba(6,17,29,.9);backdrop-filter:blur(10px);color:#effaff;font:13px Inter,system-ui,sans-serif;box-shadow:0 10px 32px #0005}
-.nexus-hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexus-hud-brand{font-weight:900;letter-spacing:.08em}.nexus-hud-status{color:#63e4d2;font-size:11px}.nexus-hud-meta{color:#c2d2e0;margin:6px 0}.nexus-hud-actions{display:flex;gap:7px;flex-wrap:wrap}.nexus-hud button{padding:8px 10px;font-size:12px}
+.nexus-hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexus-hud-brand{font-weight:900;letter-spacing:.08em}.nexus-hud-status{color:#63e4d2;font-size:11px}.nexus-hud-meta{color:#c2d2e0;margin:6px 0}.nexus-level-card{margin:8px 0 12px;padding:10px 11px;border:1px solid #344952;border-radius:9px;background:linear-gradient(120deg,#17262c,#101b22)}.nexus-level-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.nexus-level-row strong{color:#e8d3ad;font-size:11px;letter-spacing:.13em}.nexus-level-row span{color:#aabdc2;font-size:10px;font-variant-numeric:tabular-nums}.nexus-level-track{height:7px;margin-top:8px;overflow:hidden;border-radius:8px;background:#2b3a40}.nexus-level-track span{display:block;width:0;height:100%;border-radius:8px;background:linear-gradient(90deg,#92784f,#dfc18d);transition:width .25s}.nexus-level-next{display:block;margin-top:6px;color:#94a9ae;font-size:10px}.nexus-hud-actions{display:flex;gap:7px;flex-wrap:wrap}.nexus-hud button{padding:8px 10px;font-size:12px}
 .nexus-hud-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid #294356}.nexus-hud-panel.open{display:block}.nexus-hud select{width:100%;padding:9px;border-radius:9px;background:#07111e;color:#fff;border:1px solid #29445b}
 .nexus-hud small{display:block;color:#91a8bd;line-height:1.5;margin-top:6px}.nexus-chat-log{height:112px;overflow:auto;background:#07111e;border-radius:8px;padding:8px;margin:8px 0;color:#d9e8f5;white-space:pre-wrap}
 .nexus-chat-form{display:flex;gap:6px}.nexus-chat-form input{min-width:0;flex:1;border:1px solid #29445b;border-radius:8px;background:#07111e;color:white;padding:8px}
@@ -148,6 +148,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   hud.innerHTML = `
     <div class="nexus-hud-head"><span class="nexus-hud-brand">NEXUS RP</span><span id="nexus-online-status" class="nexus-hud-status">Connecting…</span></div>
     <div id="nexus-hud-meta" class="nexus-hud-meta"></div>
+    <div class="nexus-level-card"><div class="nexus-level-row"><strong id="nexus-level-title">LEVEL 1</strong><span id="nexus-level-xp">0 / 500 XP</span></div><div class="nexus-level-track"><span id="nexus-level-fill"></span></div><small id="nexus-level-next" class="nexus-level-next">500 XP to Level 2</small></div>
     <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
     <div class="nexus-hud-panel" id="nexus-jobs-panel">
       <select id="nexus-job-select"></select><small id="nexus-job-description">Choose a civilian job.</small>
@@ -193,7 +194,15 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   const setMeta = () => {
     if (!profile?.character) return;
     const c = profile.character;
-    el("nexus-hud-meta").textContent = c.name + " · Level " + c.level + " · Cash $" + c.cash.toLocaleString() + " · Bank $" + c.bank.toLocaleString();
+    const level = Math.max(1, Number(c.level) || 1);
+    const totalXp = Math.max(0, Number(c.xp) || 0);
+    const xpInLevel = totalXp % 500;
+    const remainingXp = 500 - xpInLevel;
+    el("nexus-hud-meta").textContent = c.name + " · Cash $" + c.cash.toLocaleString() + " · Bank $" + c.bank.toLocaleString();
+    el("nexus-level-title").textContent = "LEVEL " + level;
+    el("nexus-level-xp").textContent = xpInLevel + " / 500 XP";
+    el("nexus-level-fill").style.width = ((xpInLevel / 500) * 100) + "%";
+    el("nexus-level-next").textContent = remainingXp + " XP to Level " + (level + 1);
   };
   async function api(path, options = {}) {
     const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
@@ -336,6 +345,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const current = el("nexus-faction-current");
     const list = el("nexus-faction-list");
     const membership = data.membership;
+    const playerLevel = Math.max(1, Number(data.level ?? profile?.character?.level) || 1);
     current.innerHTML = membership
       ? "<strong>" + escapeText(membership.name) + "</strong><small>" + escapeText(membership.rank_name) + " · Member since " + escapeText(new Date(membership.joined_at).toLocaleDateString()) + "</small>"
       : "<strong>No organization joined</strong><small>Apply to a department or group. Membership is reviewed by staff.</small>";
@@ -343,13 +353,15 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       const isMember = membership && membership.slug === faction.slug;
       const pending = faction.application_status === "pending";
       const rejected = faction.application_status === "rejected";
-      const status = isMember ? "Active member" : pending ? "Under review" : rejected ? "Not selected" : "Open";
-      const disabled = Boolean(membership) || pending || !faction.recruiting;
-      const action = isMember ? "Joined" : pending ? "Application sent" : !faction.recruiting ? "Closed" : rejected ? "Apply again" : "Apply";
+      const minimumLevel = Math.max(1, Number(faction.min_level) || 1);
+      const levelLocked = playerLevel < minimumLevel;
+      const status = isMember ? "Active member" : pending ? "Under review" : !faction.recruiting ? "Closed" : levelLocked ? "Level locked" : rejected ? "Not selected" : "Open";
+      const disabled = Boolean(membership) || pending || !faction.recruiting || levelLocked;
+      const action = isMember ? "Joined" : pending ? "Application sent" : !faction.recruiting ? "Closed" : levelLocked ? "Reach Level " + minimumLevel : rejected ? "Apply again" : "Apply";
       return '<article class="nexus-faction-card">' +
         '<div class="nexus-faction-card-top"><div><div class="nexus-faction-type">' + escapeText(faction.category.replace(/-/g, " ")) + '</div><h3>' + escapeText(faction.name) + '</h3></div>' +
         '<span class="nexus-faction-status">' + escapeText(status) + '</span></div>' +
-        '<p>' + escapeText(faction.description) + '</p><p><strong>Entry:</strong> ' + escapeText(faction.requirements) + '</p>' +
+        '<p>' + escapeText(faction.description) + '</p><p><strong>Minimum level:</strong> ' + minimumLevel + ' · Current level: ' + playerLevel + '</p><p><strong>Entry:</strong> ' + escapeText(faction.requirements) + '</p>' +
         '<button type="button" data-faction-apply="' + escapeText(faction.slug) + '"' + (disabled ? " disabled" : "") + '>' + action + '</button></article>';
     }).join("");
     el("nexus-faction-admin").hidden = !profile?.user?.isAdmin;
@@ -362,7 +374,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const data = await api("/admin/faction-applications");
     container.innerHTML = data.applications.length ? data.applications.map((application) =>
       '<article class="nexus-faction-review"><strong>' + escapeText(application.character_name) + ' · ' + escapeText(application.faction_name) + '</strong>' +
-      '<p>Account: ' + escapeText(application.username) + '<br>Note: ' + escapeText(application.note) + '</p>' +
+      '<p>Account: ' + escapeText(application.username) + '<br>Character level: ' + Number(application.character_level || 1) + ' · Required: ' + Number(application.min_level || 1) + '<br>Note: ' + escapeText(application.note) + '</p>' +
       '<div class="nexus-faction-review-actions"><button type="button" data-faction-review="' + escapeText(application.id) + '" data-decision="approve">Approve</button>' +
       '<button type="button" class="reject" data-faction-review="' + escapeText(application.id) + '" data-decision="reject">Decline</button></div></article>'
     ).join("") : "<small>No applications waiting for review.</small>";
