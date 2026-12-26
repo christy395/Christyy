@@ -7,12 +7,12 @@ const PBKDF2_ROUNDS = 100000;
 const MAX_BODY = 24576;
 
 const JOBS = [
-  { key:"taxi", label:"City Taxi", description:"Take residents between marked city stops.", reward:280, xp:35, minSeconds:45 },
-  { key:"delivery", label:"Parcel Courier", description:"Deliver parcels around the city.", reward:220, xp:28, minSeconds:35 },
-  { key:"bus", label:"Bus Driver", description:"Operate a scheduled city route.", reward:420, xp:52, minSeconds:60 },
-  { key:"mechanic", label:"Roadside Mechanic", description:"Help residents with vehicle maintenance.", reward:350, xp:44, minSeconds:50 },
-  { key:"shop", label:"Shop Assistant", description:"Work a shift at a neighborhood store.", reward:190, xp:24, minSeconds:35 },
-  { key:"courier", label:"Cycle Courier", description:"Carry small orders across nearby districts.", reward:200, xp:26, minSeconds:35 }
+  { key:"taxi", label:"City Taxi", description:"Take residents between marked city stops.", reward:28000, xp:35, minSeconds:45 },
+  { key:"delivery", label:"Parcel Courier", description:"Deliver parcels around the city.", reward:22000, xp:28, minSeconds:35 },
+  { key:"bus", label:"Bus Driver", description:"Operate a scheduled city route.", reward:42000, xp:52, minSeconds:60 },
+  { key:"mechanic", label:"Roadside Mechanic", description:"Help residents with vehicle maintenance.", reward:35000, xp:44, minSeconds:50 },
+  { key:"shop", label:"Shop Assistant", description:"Work a shift at a neighborhood store.", reward:19000, xp:24, minSeconds:35 },
+  { key:"courier", label:"Cycle Courier", description:"Carry small orders across nearby districts.", reward:20000, xp:26, minSeconds:35 }
 ];
 
 const FACTIONS = [
@@ -29,7 +29,7 @@ const FACTIONS = [
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS nexus_users(id TEXT PRIMARY KEY,username TEXT NOT NULL,username_key TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
-  `CREATE TABLE IF NOT EXISTS nexus_characters(id TEXT PRIMARY KEY,user_id TEXT NOT NULL UNIQUE REFERENCES nexus_users(id) ON DELETE CASCADE,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,cash INTEGER NOT NULL DEFAULT 5000 CHECK(cash>=0),bank INTEGER NOT NULL DEFAULT 15000 CHECK(bank>=0),level INTEGER NOT NULL DEFAULT 1 CHECK(level>=1),xp INTEGER NOT NULL DEFAULT 0 CHECK(xp>=0),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_characters(id TEXT PRIMARY KEY,user_id TEXT NOT NULL UNIQUE REFERENCES nexus_users(id) ON DELETE CASCADE,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,cash INTEGER NOT NULL DEFAULT 100000 CHECK(cash>=0),bank INTEGER NOT NULL DEFAULT 500000 CHECK(bank>=0),level INTEGER NOT NULL DEFAULT 1 CHECK(level>=1),xp INTEGER NOT NULL DEFAULT 0 CHECK(xp>=0),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS nexus_job_runs(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,job_key TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN('active','completed','cancelled')),started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT,payout INTEGER NOT NULL DEFAULT 0)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS nexus_one_active_job_per_character ON nexus_job_runs(character_id) WHERE status='active'`,
   `CREATE TABLE IF NOT EXISTS nexus_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,amount INTEGER NOT NULL,reason TEXT NOT NULL,job_run_id TEXT UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
@@ -439,7 +439,7 @@ async function api(req,env,url){
     if(!member)return fail(409,"Join an organization before starting organization work.");
     const active=await env.DB.prepare("SELECT id,faction_slug,started_at FROM nexus_org_work_runs WHERE character_id=? AND status='active' LIMIT 1").bind(p.character.id).first();
     const elapsed=active?Math.max(0,Math.floor((Date.now()-new Date(active.started_at).getTime())/1000)):0;
-    const reward=member.category==="law-enforcement"?1100:member.category==="defense"?1000:member.category==="government"?950:member.category==="emergency"?900:member.category==="public-service"?800:member.category==="media"?700:750;
+    const reward=member.category==="law-enforcement"?90000:member.category==="defense"?85000:member.category==="government"?80000:member.category==="emergency"?75000:member.category==="public-service"?70000:member.category==="media"?60000:55000;
     return respond({organization:member,activeWork:active?{id:active.id,elapsedSeconds:elapsed,minSeconds:60}:null,reward,xp:75});
   }
   if(path==="/api/organization-work/start"&&method==="POST"){
@@ -460,7 +460,7 @@ async function api(req,env,url){
     if(!active)return fail(409,"You do not have an active organization shift.");
     const elapsed=(Date.now()-new Date(active.started_at).getTime())/1000;
     if(elapsed<60)return fail(409,"This organization shift needs at least 60 seconds before payout.");
-    const payout=active.category==="law-enforcement"?1100:active.category==="defense"?1000:active.category==="government"?950:active.category==="emergency"?900:active.category==="public-service"?800:active.category==="media"?700:750;
+    const payout=active.category==="law-enforcement"?90000:active.category==="defense"?85000:active.category==="government"?80000:active.category==="emergency"?75000:active.category==="public-service"?70000:active.category==="media"?60000:55000;
     await env.DB.batch([
       env.DB.prepare("UPDATE nexus_org_work_runs SET status='completed',completed_at=CURRENT_TIMESTAMP,payout=?,xp=75 WHERE id=? AND status='active'").bind(payout,active.id),
       env.DB.prepare("INSERT OR IGNORE INTO nexus_org_reward_claims(run_id,character_id,cash,xp) SELECT id,character_id,payout,xp FROM nexus_org_work_runs WHERE id=? AND character_id=? AND status='completed'").bind(active.id,p.character.id)
@@ -515,7 +515,7 @@ async function api(req,env,url){
 function cors(response){
   const h=new Headers(response.headers);
   h.set("access-control-allow-origin","*");
-  h.set("access-control-allow-methods","GET,POST,OPTIONS");
+  h.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");
   h.set("access-control-allow-headers","Authorization,Content-Type");
   h.set("access-control-max-age","86400");
   return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});
