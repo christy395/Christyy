@@ -23,7 +23,7 @@ Create separate resources in the Cloudflare account:
   - `MAX_ONLINE_PLAYERS=200` (configurable connection cap, not a capacity guarantee).
   - `ADMIN_USERNAMES=` (set this to the exact owner/staff account username before staff review tools are needed).
 
-The Worker initializes the D1 schema on first request. It creates its JWT signing secret in D1 and never returns it to clients. Passwords are hashed using PBKDF2-SHA-256. The browser receives a seven-day bearer token.
+The Worker initializes the D1 schema on first request. It creates its JWT signing secret in D1 and never returns it to clients. The current beta hashes passwords using PBKDF2-SHA-256 at 100,000 iterations because the hosted Workers runtime enforces that ceiling. It also requires passwords of at least 12 characters and rate-limits login/registration attempts by IP and username. This is a beta compatibility compromise, not a production-strength password-authentication recommendation. Before a broad public launch, migrate password handling to a managed identity provider or a backend runtime that supports the stronger password-hashing work factor required by current security guidance. The browser receives a seven-day bearer token.
 
 ## Build the static game
 

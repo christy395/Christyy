@@ -28,7 +28,8 @@ The 3D client renders on each player's device; the managed backend handles ident
 
 - Account registration and sign-in.
 - One saved character per account.
-- Password hashing and signed seven-day login tokens.
+- Password hashing (100,000 PBKDF2-SHA-256 iterations, the current hosted Workers ceiling) and signed seven-day login tokens.
+- Beta-only authentication: before a broad public launch, move passwords to a managed identity provider or a runtime supporting a stronger password-hashing work factor.
 - Persistent character wallet, bank balance, level and XP.
 - Shared online player positions with remote character and vehicle rendering.
 - Shared city text chat.
