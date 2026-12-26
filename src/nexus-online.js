@@ -140,7 +140,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
           <h2>Welcome back.</h2>
           <p>Sign in to continue, or create an account to begin your character.</p>
           <label for="nexus-user">Username</label><input id="nexus-user" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="3–20 letters, numbers or _">
-          <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" placeholder="At least 10 characters">
+          <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" minlength="12" placeholder="At least 12 characters">
           <div class="nexus-auth-actions"><button id="nexus-login" type="button">Sign in</button><button id="nexus-register" class="secondary" type="button">Create account</button></div>
           <div class="nexus-auth-note">Your account saves your character and progress on the NEXUS RP server. Use a unique password and never share it.</div>
         </div>
@@ -779,6 +779,10 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const username = el("nexus-user").value.trim();
     const password = el("nexus-pass").value;
     showError("");
+    if (action === "register") {
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) { showError("Username must be 3–20 letters, numbers, or underscores."); return; }
+      if (password.length < 12 || password.length > 72) { showError("For a new account, your password must be 12–72 characters."); el("nexus-pass").focus(); return; }
+    }
     try {
       const result = await api("/auth/" + action, { method: "POST", body: JSON.stringify({ username, password }) });
       token = result.token;
