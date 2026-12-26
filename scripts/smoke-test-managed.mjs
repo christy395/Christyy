@@ -61,8 +61,12 @@ async function newPlayer(label) {
   if (!registered.token) throw new Error("Registration did not return a token.");
   const initial = await api("/api/me", "GET", undefined, registered.token);
   if (initial.character !== null) throw new Error("New account unexpectedly has a character.");
-  const created = await api("/api/characters", "POST", { name: "Smoke Player " + label }, registered.token);
-  if (created.character?.name !== "Smoke Player " + label) throw new Error("Character save failed.");
+  const characterName = "SmokeAlpha " + suffix.replace(/[0-9]/g, "a").slice(0, 8) + label.slice(0, 1);
+  const created = await api("/api/characters", "POST", { name: characterName }, registered.token);
+  if (created.character?.name !== characterName) throw new Error("Character save failed.");
+  const loggedIn = await api("/api/auth/login", "POST", { username, password });
+  const confirmed = await api("/api/me", "GET", undefined, loggedIn.token);
+  if (confirmed.character?.name !== characterName) throw new Error("Login did not restore the saved character.");
   const factions = await api("/api/factions", "GET", undefined, registered.token);
   const jobs = await api("/api/jobs", "GET", undefined, registered.token);
   if (!Array.isArray(factions.factions) || factions.factions.length < 5) throw new Error("Faction catalog is unavailable.");

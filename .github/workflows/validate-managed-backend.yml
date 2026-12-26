@@ -22,5 +22,5 @@ jobs:
         env:
           NEXUS_API_URL: https://nexus-rp-api.christygijo82.workers.dev
         run: node scripts/smoke-test-managed.mjs
-      - name: Check Pages build script syntax
-        run: bash -n scripts/build-pages.sh
+      - name: Build the actual NEXUS RP static game
+        run: bash scripts/build-pages.sh
