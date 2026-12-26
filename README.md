@@ -27,11 +27,13 @@ This repository packages the open-source [Worldhood](https://github.com/worldhoo
 - Staff-reviewed faction applications, with server-side staff access controlled by an environment allowlist.
 - WebSocket real-time connection with a configurable online connection cap.
 
-The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives and job-specific vehicles are not included yet. The organization feature is an application-and-membership starter system: faction-specific uniforms, duty tools, rank progression, missions and full moderation still need implementation. Housing, player-owned vehicles, inventory, businesses, voice chat and mobile APK packaging are also not included yet.
+The Android project in `android-app/` builds an installable NEXUS RP APK using a native Android WebView shell. It remembers the HTTPS game-server address and loads the online game; the map and game files are downloaded by the existing first-run installer. The APK is built by GitHub Actions as a debug-signed testing build. A repository Actions variable named `NEXUS_GAME_URL` can preconfigure the server URL; otherwise the app asks for the HTTPS URL the first time it opens. The APK is a client wrapper, not a copy of the server or a fully offline game.
+
+The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives and job-specific vehicles are not included yet. The organization feature is an application-and-membership starter system: faction-specific uniforms, duty tools, rank progression, missions and full moderation still need implementation. Housing, player-owned vehicles, inventory, businesses, voice chat, faction-specific gameplay and a signed store-release APK are still future work.
 
 ## Build and host
 
-The first sign-in after account and character setup opens the game installer. It downloads the runtime bundle listed in the build-generated `game-assets.json` file and stores it in browser app storage. The exact download size is calculated from the built files; additional city packs outside the default Helsinki data root are fetched as needed. A supported HTTPS browser can install the PWA to its home screen. This is not a native Android APK.
+On Android, install the APK artifact from the `Build NEXUS RP Android APK` workflow; on other devices, use the browser/PWA flow. The first sign-in after account and character setup opens the game installer. It downloads the runtime bundle listed in the build-generated `game-assets.json` file and stores it in browser app storage. The exact download size is calculated from the built files; additional city packs outside the default Helsinki data root are fetched as needed. A supported HTTPS browser can install the PWA to its home screen. This is not a native Android APK.
 
 The GitHub Actions workflow builds two containers:
 
