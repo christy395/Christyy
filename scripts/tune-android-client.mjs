@@ -73,8 +73,8 @@ replaceExactly(
 );
 
 replaceExactly(
-  "if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\\n const cpu2=performance.now();lastCpuMs=cpu2-cpu0;",
-  "const nexusRenderStartedAt=performance.now();if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\\n const cpu2=performance.now();if(nexusMobileMode&&started&&!nexusFirstStartedFrame){nexusFirstStartedFrame=true;const firstFrameRenderMs=cpu2-nexusRenderStartedAt;const tapToFirstFrameMs=nexusStartTapAt?cpu2-nexusStartTapAt:null;const perf={startActionMs:nexusStartActionMs,firstFrameRenderMs,tapToFirstFrameMs};window.__nexusPerf=perf;console.info('[NEXUS RP] start/first-frame timing',perf);}lastCpuMs=cpu2-cpu0;",
+  "if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\n const cpu2=performance.now();lastCpuMs=cpu2-cpu0;",
+  "const nexusRenderStartedAt=performance.now();if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\n const cpu2=performance.now();if(nexusMobileMode&&started&&!nexusFirstStartedFrame){nexusFirstStartedFrame=true;const firstFrameRenderMs=cpu2-nexusRenderStartedAt;const tapToFirstFrameMs=nexusStartTapAt?cpu2-nexusStartTapAt:null;const perf={startActionMs:nexusStartActionMs,firstFrameRenderMs,tapToFirstFrameMs};window.__nexusPerf=perf;console.info('[NEXUS RP] start/first-frame timing',perf);}lastCpuMs=cpu2-cpu0;",
   "mobile first-frame timing"
 );
 
