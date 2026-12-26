@@ -27,6 +27,7 @@ if [[ ! -s "$ROOT/dist/cities/index.json" ]]; then
   exit 1
 fi
 cp "$ROOT/dist/cities/index.json" "$DEST/cities/index.json"
+cp "$ROOT/dist/game-assets.json" "$DEST/game-assets.json"
 
 for file in favicon.svg nexus-icon.svg manifest.webmanifest; do
   if [[ -f "$ROOT/dist/$file" ]]; then
@@ -35,6 +36,7 @@ for file in favicon.svg nexus-icon.svg manifest.webmanifest; do
 done
 
 test -s "$DEST/index.html"
+test -s "$DEST/game-assets.json"
 test -s "$DEST/data/city.pack"
 test -s "$DEST/data/buildings3d-index.json"
 test -s "$DEST/cities/index.json"
