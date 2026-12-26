@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-apk:
@@ -52,3 +52,18 @@ jobs:
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish stable Android APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: NEXUS RP Android Beta
+          body: |
+            Debug-signed NEXUS RP Android beta.
+            Requires Android 8.0 or later. The app connects to the hosted NEXUS RP game server and downloads game assets on first launch.
+            This is a testing build, not a Play Store release.
+          prerelease: true
+          files: android-app/app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
