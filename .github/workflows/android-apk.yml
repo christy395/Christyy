@@ -68,20 +68,13 @@ jobs:
           }
           EOF
       - name: Publish stable Android APK download
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-latest
-          name: NEXUS RP Android Beta ${{ env.NEXUS_VERSION_NAME }}
-          body: |
-            NEXUS RP Android beta.
-            Version name: ${{ env.NEXUS_VERSION_NAME }}
-            Version code: ${{ env.NEXUS_VERSION_CODE }}
-            Uses the Cloudflare-managed NEXUS RP game client and realtime backend.
-            Requires Android 8.0 or later and an internet connection. This is a testing build, not a Play Store release.
-          prerelease: true
-          files: |
-            NEXUS-RP.apk
-            nexus-update.json
-          overwrite_files: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="$(printf 'NEXUS RP Android beta.\\nVersion name: %s\\nVersion code: %s\\nThe app is a native launcher and opens the online NEXUS RP game in the installed browser. Requires Android 8.0+ and internet. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release edit android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
+          else
+            gh release create android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
+          fi
+          gh release upload android-latest NEXUS-RP.apk nexus-update.json --clobber
