@@ -284,9 +284,12 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (body.error) throw new Error(body.error);
-      if (response.status >= 500) throw new Error("The NEXUS RP account service is temporarily unavailable. Please try again.");
-      throw new Error("The request failed (" + response.status + "). Please try again.");
+      const message = body.error || (response.status >= 500
+        ? "The NEXUS RP account service is temporarily unavailable. Please try again."
+        : "The request failed (" + response.status + "). Please try again.");
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
     }
     return body;
   }
@@ -769,8 +772,26 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     }
   }
 
+  let androidStartPending = false;
+  function startAndroidCity() {
+    if (!EMBEDDED_ANDROID) return;
+    const startButton = document.getElementById("start-btn");
+    if (startButton && !startButton.disabled) {
+      androidStartPending = false;
+      startButton.click();
+    } else {
+      androidStartPending = true;
+    }
+  }
+  if (EMBEDDED_ANDROID) {
+    window.addEventListener("nexus-game-ready", () => {
+      if (androidStartPending) startAndroidCity();
+    });
+  }
+
   function enterGame() {
     auth.remove();
+    startAndroidCity();
     hud.hidden = false;
     setHudExpanded(false);
     setMeta();
@@ -824,15 +845,29 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     authInFlight = true;
     activeButton.disabled = true;
     activeButton.textContent = action === "register" ? "CREATING ACCOUNT…" : "SIGNING IN…";
+    let authenticationSucceeded = false;
     try {
       const result = await api("/auth/" + action, { method: "POST", body: JSON.stringify({ username, password }) });
       if (!result.token) throw new Error("The account service did not return a login token. Please try again.");
       token = result.token;
       localStorage.setItem(TOKEN_KEY, token);
-      await finishSignIn();
+      authenticationSucceeded = true;
+      try {
+        await finishSignIn();
+      } catch (error) {
+        if (error.status === 401 || error.status === 404) {
+          token = "";
+          localStorage.removeItem(TOKEN_KEY);
+        }
+        showError("Your account sign-in succeeded, but the player profile could not be loaded: " +
+          (error.message || "Please check your connection and try again.") +
+          (token ? " Your sign-in has been saved; try signing in again." : " Please sign in again."));
+      }
     } catch (error) {
-      token = "";
-      localStorage.removeItem(TOKEN_KEY);
+      if (!authenticationSucceeded) {
+        token = "";
+        localStorage.removeItem(TOKEN_KEY);
+      }
       showError(error.message || "Could not complete account access. Please try again.");
     } finally {
       authInFlight = false;
@@ -1028,9 +1063,11 @@ export function createNexusOnline({ scene, getActor, getMode }) {
 
   if (token) {
     finishSignIn().catch((error) => {
-      token = "";
-      localStorage.removeItem(TOKEN_KEY);
-      showAccountForm("Sign in to the online server. " + error.message);
+      if (error.status === 401 || error.status === 404) {
+        token = "";
+        localStorage.removeItem(TOKEN_KEY);
+      }
+      showAccountForm("Could not verify your saved sign-in: " + error.message + ". Please sign in again.");
     });
   } else {
     showGameInstaller("account");

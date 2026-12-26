@@ -140,9 +140,9 @@ class MainActivity : android.app.Activity() {
         checkForGameUpdate()
     }
 
-    private fun checkForGameUpdate() {
+    private fun checkForGameUpdate(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (now - lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS || updatePromptShowing ||
+        if ((!force && now - lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS) || updatePromptShowing ||
             !updateCheckRunning.compareAndSet(false, true)) return
         lastUpdateCheckAt = now
         updateExecutor.execute {
@@ -237,10 +237,19 @@ class MainActivity : android.app.Activity() {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         dialog.dismiss()
-                        val message = if (error is InterruptedException || cancelled.get())
-                            "The update was cancelled. Your current game files are unchanged."
-                        else "The update could not be completed. Your current game files are unchanged. Please try again later."
-                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                        val wasCancelled = error is InterruptedException || cancelled.get()
+                        val detail = (error.message ?: error.javaClass.simpleName).take(500)
+                        AlertDialog.Builder(this)
+                            .setTitle(if (wasCancelled) "Update cancelled" else "Update failed")
+                            .setMessage(
+                                if (wasCancelled) "Your existing game files are safe. The update was cancelled."
+                                else "Your existing game files are safe and were not replaced.\n\nReason: " + detail
+                            )
+                            .setPositiveButton(if (wasCancelled) "OK" else "Retry update") { _, _ ->
+                                if (!wasCancelled) checkForGameUpdate(force = true)
+                            }
+                            .setNegativeButton("Close", null)
+                            .show()
                     }
                 }
             }

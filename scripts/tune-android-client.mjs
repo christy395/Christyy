@@ -35,5 +35,19 @@ replaceExactly(
   "mobile low-detail preset"
 );
 
+// Keep Android responsive on the account screen: the city simulation and
+// renderer do no per-frame work until the player has successfully entered.
+// Once driving, cap mobile rendering at 30 FPS to reduce sustained GPU load.
+replaceExactly(
+  "function frame(now){",
+  "let nexusMobileFrameTimestamp=0;\nfunction frame(now){",
+  "mobile idle-frame gate"
+);
+replaceExactly(
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;",
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<33)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
+  "mobile idle and 30 FPS frame gate"
+);
+
 await writeFile(path, source);
 console.log("Applied NEXUS RP mobile performance preset to the Worldhood client.");

@@ -39,9 +39,10 @@ internal class GameAssetUpdater(context: Context) {
     fun checkForUpdate(): NexusGameUpdate? {
         val local = readInstalledManifest()
         val remote = readRemoteManifest()
-        if (remote.version == local.version) return null
         val hashes = local.assets.associate { it.path to it.sha256 }
         val changed = remote.assets.filter { hashes[it.path] != it.sha256 }
+        val sameAssets = local.assets.size == remote.assets.size && changed.isEmpty()
+        if (remote.version == local.version && sameAssets) return null
         val total = changed.sumOf { it.size }
         if (total > MAX_UPDATE_BYTES) throw IllegalStateException("The game update is too large.")
         return NexusGameUpdate(remote, changed, total)
@@ -128,16 +129,21 @@ internal class GameAssetUpdater(context: Context) {
     }
 
     private fun readRemoteManifest(): NexusGameManifest {
-        val connection = URL("$baseUrl/game-assets.json").openConnection() as HttpURLConnection
+        val connection = URL("$baseUrl/game-assets.json?check=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
-        connection.instanceFollowRedirects = false
-        connection.connectTimeout = 12000
-        connection.readTimeout = 20000
+        connection.instanceFollowRedirects = true
+        connection.useCaches = false
+        connection.connectTimeout = 20000
+        connection.readTimeout = 30000
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("Cache-Control", "no-cache")
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+        connection.setRequestProperty("Pragma", "no-cache")
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IllegalStateException("Update service returned HTTP " + connection.responseCode + ".")
+            }
+            if (!connection.url.host.equals(URL(baseUrl).host, ignoreCase = true)) {
+                throw IllegalStateException("The update service redirected to an untrusted host.")
             }
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             return parseManifest(body)
@@ -145,7 +151,11 @@ internal class GameAssetUpdater(context: Context) {
     }
 
     private fun parseManifest(raw: String): NexusGameManifest {
-        val json = JSONObject(raw)
+        val json = try {
+            JSONObject(raw)
+        } catch (error: Exception) {
+            throw IllegalStateException("The update server did not return a valid JSON manifest.", error)
+        }
         val version = json.optString("version")
         require(version.isNotBlank()) { "The update manifest has no version." }
         val array = json.optJSONArray("assets") ?: throw IllegalStateException("The update manifest has no asset list.")
@@ -184,13 +194,18 @@ internal class GameAssetUpdater(context: Context) {
     private fun downloadAndVerify(asset: NexusGameAsset, destination: File, isCancelled: () -> Boolean, onProgress: (Long) -> Unit) {
         val connection = URL(baseUrl + asset.cacheUrl).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
-        connection.instanceFollowRedirects = false
-        connection.connectTimeout = 15000
-        connection.readTimeout = 60000
+        connection.instanceFollowRedirects = true
+        connection.useCaches = false
+        connection.connectTimeout = 20000
+        connection.readTimeout = 90000
         connection.setRequestProperty("Accept-Encoding", "identity")
+        connection.setRequestProperty("Cache-Control", "no-cache")
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IllegalStateException("Could not download " + asset.path + " (HTTP " + connection.responseCode + ").")
+            }
+            if (!connection.url.host.equals(URL(baseUrl).host, ignoreCase = true)) {
+                throw IllegalStateException("The update service redirected to an untrusted host.")
             }
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L

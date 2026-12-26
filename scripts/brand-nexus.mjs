@@ -27,12 +27,12 @@ html = html.replaceAll('<span id="start-label">Let’s explore</span>', '<span i
 html = html.replaceAll('<script defer src="https://morning-report.literate.workers.dev/a.js" data-site="worldhood.org"></script>', '');
 write('index.html', html);
 
-// The bundled Android app has already opened the game after login. Start the
-// city automatically as soon as the Three.js scene reaches its ready state.
+// Keep the heavy city simulation paused while players use the account screen.
+// The online client starts the city only after a player is signed in.
 let loading = read('src/loading-screen.js');
 loading = replaceRequired(loading,
   "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;},",
-  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;try{if(window.NEXUSAndroid?.isEmbeddedApp?.())requestAnimationFrame(()=>el('start-btn')?.click());}catch{}},",
+  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;try{if(window.NEXUSAndroid?.isEmbeddedApp?.())window.dispatchEvent(new Event('nexus-game-ready'));}catch{}},",
   'automatic city entry in the embedded Android app');
 write('src/loading-screen.js', loading);
 
