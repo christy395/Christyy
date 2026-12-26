@@ -15,7 +15,7 @@ function replaceExactly(before, after, label) {
 // skip the expensive post pipeline for mobile clients to reduce GPU/CPU load.
 replaceExactly(
   "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
-  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?34:18,relax:nexusMobileMode?30:13});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?42:18,relax:nexusMobileMode?38:13});",
   "mobile adaptive resolution"
 );
 replaceExactly(
@@ -41,12 +41,12 @@ replaceExactly(
 // A tap on Start during the final city-loading phase should be queued, not silently ignored.
 replaceExactly(
   "let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false;",
-  "let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false,startRequested=false;",
+  "let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false,startRequested=false,startInProgress=false,nexusStartTapAt=0,nexusFirstStartedFrame=false,nexusStartActionMs=0;",
   "mobile queued start state"
 );
 replaceExactly(
   "function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}",
-  "function start(){if(!ready){startRequested=true;toast('City is still loading…');return;}if(previewing){startAfterPreview=true;return;}",
+  "function start(){if(!ready){startRequested=true;toast('City is still loading…');return;}if(startInProgress||started)return;if(previewing){startAfterPreview=true;return;}startInProgress=true;nexusStartTapAt=performance.now();nexusFirstStartedFrame=false;window.__nexusStartTapAt=nexusStartTapAt;loadingScreen.starting();requestAnimationFrame(()=>{if(started||!ready){startInProgress=false;return;}if(!sound&&!CINEMATIC&&city?.id?.startsWith('copenhagen')){let on=true;try{on=localStorage.getItem('cph-sound')!=='0';}catch{}if(on)$('sound-btn').click();}started=true;setTimeout(()=>prefetchOtherEra(),20000);paused=false;document.body.classList.add('driving');loadingScreen.enter();carGroup.visible=true;marker.visible=false;toast(touchScreen?'Slide to steer · Hold Go to move · Menu for the map and settings':'WASD or arrow keys to drive · Space to handbrake');$('world').focus();nexusStartActionMs=performance.now()-nexusStartTapAt;startInProgress=false;});}",
   "mobile queued start action"
 );
 replaceExactly(
@@ -57,13 +57,25 @@ replaceExactly(
 
 replaceExactly(
   "function frame(now){",
-  "let nexusMobileFrameTimestamp=0;\nfunction frame(now){",
+  "const NEXUS_MOBILE_FRAME_INTERVAL=1000/30;let nexusMobileNextFrameAt=0;\nfunction frame(now){",
   "mobile idle-frame gate"
 );
 replaceExactly(
   "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;",
-  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<33)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;nexusMobileNextFrameAt=0;return;}\n if(nexusMobileMode&&!fixedCall){if(!nexusMobileNextFrameAt)nexusMobileNextFrameAt=now;if(now+.5<nexusMobileNextFrameAt)return;const late=Math.max(0,now-nexusMobileNextFrameAt);nexusMobileNextFrameAt+=(Math.floor(late/NEXUS_MOBILE_FRAME_INTERVAL)+1)*NEXUS_MOBILE_FRAME_INTERVAL;}frameNow=now;",
   "mobile idle and 30 FPS frame gate"
+);
+
+replaceExactly(
+  "await Promise.race([renderer.compileAsync(scene,camera).catch(()=>{}),new Promise(r=>setTimeout(r,6000))]);for(const o of shown)o.visible=false;",
+  "await Promise.race([renderer.compileAsync(scene,camera).catch(e=>console.warn('Shader warm-up compile failed:',e)),new Promise(r=>setTimeout(r,6000))]);try{renderer.render(scene,camera);}catch(e){console.warn('Hidden scene warm-up render failed:',e);}for(const o of shown)o.visible=false;",
+  "mobile hidden scene warm-up render"
+);
+
+replaceExactly(
+  "if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\\n const cpu2=performance.now();lastCpuMs=cpu2-cpu0;",
+  "const nexusRenderStartedAt=performance.now();if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\\n const cpu2=performance.now();if(nexusMobileMode&&started&&!nexusFirstStartedFrame){nexusFirstStartedFrame=true;const firstFrameRenderMs=cpu2-nexusRenderStartedAt;const tapToFirstFrameMs=nexusStartTapAt?cpu2-nexusStartTapAt:null;const perf={startActionMs:nexusStartActionMs,firstFrameRenderMs,tapToFirstFrameMs};window.__nexusPerf=perf;console.info('[NEXUS RP] start/first-frame timing',perf);}lastCpuMs=cpu2-cpu0;",
+  "mobile first-frame timing"
 );
 
 await writeFile(path, source);
