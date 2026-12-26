@@ -581,6 +581,11 @@ export function createNexusOnline({ scene, getActor, getMode }) {
 
   async function showGameInstaller(next = "game") {
     installerNext = next;
+    // Let new players sign in or register before any optional browser cache download.
+    if (next === "account") {
+      showAccountForm();
+      return;
+    }
     auth.hidden = false;
     document.body.append(auth);
     el("nexus-auth-form").hidden = true;
