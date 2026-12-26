@@ -45,7 +45,7 @@ replaceExactly(
   "mobile queued start state"
 );
 replaceExactly(
-  "function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}",
+  "function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}if(!sound&&!CINEMATIC&&city?.id?.startsWith('copenhagen')){let on=true;try{on=localStorage.getItem('cph-sound')!=='0';}catch{}if(on)$('sound-btn').click();}started=true;setTimeout(()=>prefetchOtherEra(),20000);paused=false;document.body.classList.add('driving');loadingScreen.enter();carGroup.visible=true;marker.visible=false;toast(touchScreen?'Slide to steer · Hold Go to move · Menu for the map and settings':'WASD or arrow keys to drive · Space to handbrake');$('world').focus();}",
   "function start(){if(!ready){startRequested=true;toast('City is still loading…');return;}if(startInProgress||started)return;if(previewing){startAfterPreview=true;return;}startInProgress=true;nexusStartTapAt=performance.now();nexusFirstStartedFrame=false;window.__nexusStartTapAt=nexusStartTapAt;loadingScreen.starting();requestAnimationFrame(()=>{if(started||!ready){startInProgress=false;return;}if(!sound&&!CINEMATIC&&city?.id?.startsWith('copenhagen')){let on=true;try{on=localStorage.getItem('cph-sound')!=='0';}catch{}if(on)$('sound-btn').click();}started=true;setTimeout(()=>prefetchOtherEra(),20000);paused=false;document.body.classList.add('driving');loadingScreen.enter();carGroup.visible=true;marker.visible=false;toast(touchScreen?'Slide to steer · Hold Go to move · Menu for the map and settings':'WASD or arrow keys to drive · Space to handbrake');$('world').focus();nexusStartActionMs=performance.now()-nexusStartTapAt;startInProgress=false;});}",
   "mobile queued start action"
 );
