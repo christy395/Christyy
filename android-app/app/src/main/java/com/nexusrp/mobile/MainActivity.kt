@@ -19,7 +19,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private const val APP_ASSET_DOMAIN = "appassets.androidplatform.net"
-private const val GAME_ASSET_ORIGIN = "https://nexus-rp.pages.dev"
 
 /**
  * NEXUS RP Android game client.
@@ -31,6 +30,7 @@ private const val GAME_ASSET_ORIGIN = "https://nexus-rp.pages.dev"
  */
 class MainActivity : android.app.Activity() {
     private lateinit var gameView: WebView
+    private val gameAssetOrigin: String get() = BuildConfig.DEFAULT_GAME_URL.trimEnd('/')
 
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
@@ -163,7 +163,7 @@ class MainActivity : android.app.Activity() {
         var connection: HttpURLConnection? = null
         return try {
             val target = URL(
-                GAME_ASSET_ORIGIN + (uri.encodedPath ?: "/") +
+                gameAssetOrigin + (uri.encodedPath ?: "/") +
                     (uri.encodedQuery?.let { "?$it" } ?: "")
             )
             connection = (target.openConnection() as HttpURLConnection).apply {
