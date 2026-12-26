@@ -18,8 +18,8 @@ android {
         applicationId = "com.nexusrp.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.2.7"
+        versionCode = 10
+        versionName = "0.2.8"
         buildConfigField("String", "DEFAULT_GAME_URL", "\"$configuredGameUrl\"")
     }
     buildFeatures { buildConfig = true }
@@ -33,4 +33,9 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+
+dependencies {
+    implementation("androidx.webkit:webkit:1.18.0")
 }
