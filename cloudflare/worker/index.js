@@ -329,6 +329,182 @@ async function api(req,env,url){
     }
     return respond({ok:true,status:decision==="approve"?"approved":"rejected"});
   }
+  if(path==="/api/families"&&method==="GET"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const [catalog,membership,myApplications]=await Promise.all([
+      env.DB.prepare("SELECT f.id,f.name,f.tag,f.description,f.created_at,c.name owner_name,COUNT(m.character_id) member_count,(SELECT a.status FROM nexus_family_applications a WHERE a.family_id=f.id AND a.character_id=? LIMIT 1) my_application_status FROM nexus_families f JOIN nexus_characters c ON c.id=f.owner_character_id LEFT JOIN nexus_family_members m ON m.family_id=f.id GROUP BY f.id ORDER BY f.created_at DESC LIMIT 100").bind(p.character.id).all(),
+      env.DB.prepare("SELECT f.id,f.name,f.tag,f.description,f.owner_character_id,m.role,m.joined_at FROM nexus_family_members m JOIN nexus_families f ON f.id=m.family_id WHERE m.character_id=?").bind(p.character.id).first(),
+      env.DB.prepare("SELECT a.family_id,a.status,a.submitted_at,f.name family_name FROM nexus_family_applications a JOIN nexus_families f ON f.id=a.family_id WHERE a.character_id=? ORDER BY a.submitted_at DESC LIMIT 20").bind(p.character.id).all()
+    ]);
+    let members=[],applications=[];
+    if(membership){
+      const memberResult=await env.DB.prepare("SELECT m.character_id,c.name,m.role,m.joined_at FROM nexus_family_members m JOIN nexus_characters c ON c.id=m.character_id WHERE m.family_id=? ORDER BY CASE m.role WHEN 'Owner' THEN 0 ELSE 1 END,m.joined_at").bind(membership.id).all();
+      members=memberResult.results||[];
+      if(membership.role==="Owner"){
+        const appResult=await env.DB.prepare("SELECT a.id,a.note,a.submitted_at,c.name character_name FROM nexus_family_applications a JOIN nexus_characters c ON c.id=a.character_id WHERE a.family_id=? AND a.status='pending' ORDER BY a.submitted_at ASC LIMIT 50").bind(membership.id).all();
+        applications=appResult.results||[];
+      }
+    }
+    return respond({families:catalog.results||[],membership:membership||null,members,applications,myApplications:myApplications.results||[],cash:p.character.cash});
+  }
+  if(path==="/api/families/create"&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const b=await bodyJson(req),name=String(b.name||"").trim().replace(/\\s+/g," "),tag=String(b.tag||"").trim().toUpperCase(),description=String(b.description||"").trim().slice(0,180);
+    if(!/^[\\p{L}0-9][\\p{L}0-9 '-]{2,23}$/u.test(name))return fail(400,"Family name must be 3–24 characters.");
+    if(!/^[A-Z0-9]{2,5}$/.test(tag))return fail(400,"Family tag must be 2–5 letters or numbers.");
+    const position=await env.CITY_ROOMS.getByName("city-main").getPlayerPosition(p.character.id);
+    if(!position||position.mode!=="walk"||Math.abs(Number(position.speed)||0)>.6||Math.hypot(position.x-78.5,position.z-61.5)>11)return fail(403,"Visit the Family Registrar NPC at Government House and speak to them on foot to create a family.");
+    const charged=await env.DB.prepare("UPDATE nexus_characters SET cash=cash-5000000 WHERE id=? AND cash>=5000000 AND NOT EXISTS(SELECT 1 FROM nexus_family_members WHERE character_id=?) RETURNING cash").bind(p.character.id,p.character.id).first();
+    if(!charged)return fail(409,"Creating a family costs 5,000,000 Dollar. You need that amount in your wallet and must not already be in a family.");
+    const familyId=crypto.randomUUID();
+    try{
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO nexus_families(id,name,name_key,tag,description,owner_character_id) VALUES(?,?,?,?,?,?)").bind(familyId,name,name.toLowerCase(),tag,description,p.character.id),
+        env.DB.prepare("INSERT INTO nexus_family_members(character_id,family_id,role) VALUES(?,?,'Owner')").bind(p.character.id,familyId),
+        env.DB.prepare("INSERT INTO nexus_ledger(character_id,amount,reason) VALUES(?,?,'Family creation fee: '||?)").bind(p.character.id,-5000000,name)
+      ]);
+    }catch(error){
+      await env.DB.prepare("UPDATE nexus_characters SET cash=cash+5000000 WHERE id=?").bind(p.character.id).run();
+      const existing=await env.DB.prepare("SELECT id FROM nexus_families WHERE name_key=?").bind(name.toLowerCase()).first();
+      if(existing)return fail(409,"That family name is already taken.");
+      throw error;
+    }
+    return respond({ok:true,family:{id:familyId,name,tag,description,role:"Owner"},profile:await profile(env,uid)},201);
+  }
+  if(path==="/api/families/leave"&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const membership=await env.DB.prepare("SELECT family_id,role FROM nexus_family_members WHERE character_id=?").bind(p.character.id).first();
+    if(!membership)return fail(409,"You are not in a family.");
+    if(membership.role==="Owner"){
+      const next=await env.DB.prepare("SELECT character_id FROM nexus_family_members WHERE family_id=? AND character_id<>? ORDER BY joined_at ASC LIMIT 1").bind(membership.family_id,p.character.id).first();
+      if(next){
+        await env.DB.batch([
+          env.DB.prepare("UPDATE nexus_families SET owner_character_id=? WHERE id=?").bind(next.character_id,membership.family_id),
+          env.DB.prepare("UPDATE nexus_family_members SET role='Member' WHERE character_id=?").bind(p.character.id),
+          env.DB.prepare("UPDATE nexus_family_members SET role='Owner' WHERE character_id=?").bind(next.character_id),
+          env.DB.prepare("DELETE FROM nexus_family_members WHERE character_id=?").bind(p.character.id)
+        ]);
+      }else{
+        await env.DB.prepare("DELETE FROM nexus_families WHERE id=?").bind(membership.family_id).run();
+      }
+    }else{
+      await env.DB.prepare("DELETE FROM nexus_family_members WHERE character_id=?").bind(p.character.id).run();
+    }
+    return respond({ok:true,profile:await profile(env,uid)});
+  }
+  const familyApply=new RegExp("^/api/families/([0-9a-f-]{36})/apply$","i").exec(path);
+  if(familyApply&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const b=await bodyJson(req),note=String(b.note||"").trim().slice(0,180),familyId=familyApply[1];
+    if(note.length<8)return fail(400,"Write a short introduction for the family owner.");
+    const member=await env.DB.prepare("SELECT family_id FROM nexus_family_members WHERE character_id=?").bind(p.character.id).first();
+    if(member)return fail(409,"Leave your current family before applying to another.");
+    const family=await env.DB.prepare("SELECT id FROM nexus_families WHERE id=?").bind(familyId).first();
+    if(!family)return fail(404,"Family not found.");
+    const result=await env.DB.prepare("INSERT INTO nexus_family_applications(id,family_id,character_id,note) VALUES(?,?,?,?) ON CONFLICT(family_id,character_id) DO UPDATE SET status='pending',note=excluded.note,submitted_at=CURRENT_TIMESTAMP,reviewed_at=NULL WHERE nexus_family_applications.status='rejected'").bind(crypto.randomUUID(),familyId,p.character.id,note).run();
+    if(!result.meta?.changes)return fail(409,"You already have a pending or approved request for this family.");
+    return respond({ok:true},201);
+  }
+  const familyReview=new RegExp("^/api/families/([0-9a-f-]{36})/applications/([0-9a-f-]{36})/review$","i").exec(path);
+  if(familyReview&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const b=await bodyJson(req),decision=String(b.decision||""),familyId=familyReview[1],applicationId=familyReview[2];
+    if(!["approve","reject"].includes(decision))return fail(400,"Choose approve or reject.");
+    const family=await env.DB.prepare("SELECT id,owner_character_id FROM nexus_families WHERE id=?").bind(familyId).first();
+    if(!family)return fail(404,"Family not found.");
+    if(family.owner_character_id!==p.character.id&&!mainAdmin(p.user.username,env))return fail(403,"Only the family owner can review applications.");
+    const application=await env.DB.prepare("SELECT id,character_id,status FROM nexus_family_applications WHERE id=? AND family_id=?").bind(applicationId,familyId).first();
+    if(!application||application.status!=="pending")return fail(409,"This application is no longer pending.");
+    if(decision==="approve"){
+      const existing=await env.DB.prepare("SELECT family_id FROM nexus_family_members WHERE character_id=?").bind(application.character_id).first();
+      if(existing)return fail(409,"This player already belongs to a family.");
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO nexus_family_members(character_id,family_id,role) VALUES(?,?,'Member')").bind(application.character_id,familyId),
+        env.DB.prepare("UPDATE nexus_family_applications SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(applicationId)
+      ]);
+    }else{
+      await env.DB.prepare("UPDATE nexus_family_applications SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(applicationId).run();
+    }
+    return respond({ok:true,status:decision==="approve"?"approved":"rejected"});
+  }
+  if(path==="/api/organization-work"&&method==="GET"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const member=await env.DB.prepare("SELECT f.slug,f.name,f.category,m.rank_name FROM nexus_faction_memberships m JOIN nexus_factions f ON f.slug=m.faction_slug WHERE m.character_id=?").bind(p.character.id).first();
+    if(!member)return fail(409,"Join an organization before starting organization work.");
+    const active=await env.DB.prepare("SELECT id,faction_slug,started_at FROM nexus_org_work_runs WHERE character_id=? AND status='active' LIMIT 1").bind(p.character.id).first();
+    const elapsed=active?Math.max(0,Math.floor((Date.now()-new Date(active.started_at).getTime())/1000)):0;
+    const reward=member.category==="law-enforcement"?1100:member.category==="defense"?1000:member.category==="government"?950:member.category==="emergency"?900:member.category==="public-service"?800:member.category==="media"?700:750;
+    return respond({organization:member,activeWork:active?{id:active.id,elapsedSeconds:elapsed,minSeconds:60}:null,reward,xp:75});
+  }
+  if(path==="/api/organization-work/start"&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const member=await env.DB.prepare("SELECT faction_slug FROM nexus_faction_memberships WHERE character_id=?").bind(p.character.id).first();
+    if(!member)return fail(409,"Join an organization before starting organization work.");
+    const id=crypto.randomUUID();
+    try{await env.DB.prepare("INSERT INTO nexus_org_work_runs(id,character_id,faction_slug,status) VALUES(?,?,?,'active')").bind(id,p.character.id,member.faction_slug).run();}
+    catch{return fail(409,"Finish or cancel your current organization shift first.");}
+    const started=await env.DB.prepare("SELECT started_at FROM nexus_org_work_runs WHERE id=?").bind(id).first();
+    return respond({activeWork:{id,startedAt:started.started_at,minSeconds:60}},201);
+  }
+  if(path==="/api/organization-work/complete"&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const active=await env.DB.prepare("SELECT r.id,r.faction_slug,r.started_at,f.category FROM nexus_org_work_runs r JOIN nexus_factions f ON f.slug=r.faction_slug WHERE r.character_id=? AND r.status='active' LIMIT 1").bind(p.character.id).first();
+    if(!active)return fail(409,"You do not have an active organization shift.");
+    const elapsed=(Date.now()-new Date(active.started_at).getTime())/1000;
+    if(elapsed<60)return fail(409,"This organization shift needs at least 60 seconds before payout.");
+    const payout=active.category==="law-enforcement"?1100:active.category==="defense"?1000:active.category==="government"?950:active.category==="emergency"?900:active.category==="public-service"?800:active.category==="media"?700:750;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE nexus_org_work_runs SET status='completed',completed_at=CURRENT_TIMESTAMP,payout=?,xp=75 WHERE id=? AND status='active'").bind(payout,active.id),
+      env.DB.prepare("INSERT OR IGNORE INTO nexus_org_reward_claims(run_id,character_id,cash,xp) SELECT id,character_id,payout,xp FROM nexus_org_work_runs WHERE id=? AND character_id=? AND status='completed'").bind(active.id,p.character.id)
+    ]);
+    const completed=await env.DB.prepare("SELECT status FROM nexus_org_work_runs WHERE id=?").bind(active.id).first();
+    if(completed?.status!=="completed")return fail(409,"This organization shift could not be completed.");
+    return respond({payout,xp:75,profile:await profile(env,uid)});
+  }
+  if(path==="/api/admin/accounts"&&method==="GET"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p||!mainAdmin(p.user.username,env))return fail(403,"Main Admin access is required.");
+    const r=await env.DB.prepare("SELECT c.id character_id,c.name character_name,c.cash,c.bank,c.level,c.xp,u.username,u.id user_id FROM nexus_characters c JOIN nexus_users u ON u.id=c.user_id ORDER BY c.created_at DESC LIMIT 300").all();
+    return respond({accounts:r.results||[]});
+  }
+  const adminMoney=new RegExp("^/api/admin/accounts/([0-9a-f-]{36})/money$","i").exec(path);
+  if(adminMoney&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p||!mainAdmin(p.user.username,env))return fail(403,"Main Admin access is required.");
+    const b=await bodyJson(req),amount=Number(b.amount),wallet=String(b.wallet||"cash"),reason=String(b.reason||"Main Admin adjustment").trim().slice(0,120),characterId=adminMoney[1];
+    if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>1000000000||!["cash","bank"].includes(wallet))return fail(400,"Enter a valid Dollar adjustment.");
+    const sql=wallet==="bank"?"UPDATE nexus_characters SET bank=bank+? WHERE id=? AND bank+?>=0 RETURNING bank balance":"UPDATE nexus_characters SET cash=cash+? WHERE id=? AND cash+?>=0 RETURNING cash balance";
+    const changed=await env.DB.prepare(sql).bind(amount,characterId,amount).first();
+    if(!changed)return fail(409,"Account not found, or the adjustment would make its balance negative.");
+    await env.DB.prepare("INSERT INTO nexus_admin_audit_log(admin_user_id,character_id,action,amount,details) VALUES(?,?,?,?,?)").bind(uid,characterId,"money:"+wallet,amount,reason).run();
+    return respond({ok:true,wallet,balance:Number(changed.balance),amount,character:await env.DB.prepare("SELECT name FROM nexus_characters WHERE id=?").bind(characterId).first()});
+  }
+  if(path==="/api/admin/families"&&method==="GET"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p||!mainAdmin(p.user.username,env))return fail(403,"Main Admin access is required.");
+    const r=await env.DB.prepare("SELECT f.id,f.name,f.tag,f.description,f.created_at,c.name owner_name,COUNT(m.character_id) member_count FROM nexus_families f JOIN nexus_characters c ON c.id=f.owner_character_id LEFT JOIN nexus_family_members m ON m.family_id=f.id GROUP BY f.id ORDER BY f.created_at DESC").all();
+    return respond({families:r.results||[]});
+  }
+  const adminFamily=new RegExp("^/api/admin/families/([0-9a-f-]{36})$","i").exec(path);
+  if(adminFamily&&method==="DELETE"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p||!mainAdmin(p.user.username,env))return fail(403,"Main Admin access is required.");
+    const id=adminFamily[1],family=await env.DB.prepare("SELECT name FROM nexus_families WHERE id=?").bind(id).first();
+    if(!family)return fail(404,"Family not found.");
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO nexus_admin_audit_log(admin_user_id,action,details) VALUES(?,'family:delete',?)").bind(uid,family.name),
+      env.DB.prepare("DELETE FROM nexus_families WHERE id=?").bind(id)
+    ]);
+    return respond({ok:true});
+  }
   if(path==="/api/leaderboard"&&method==="GET"){
     const r=await env.DB.prepare("SELECT name,level,xp FROM nexus_characters ORDER BY level DESC,xp DESC LIMIT 20").all();
     return respond({players:r.results||[]});
@@ -375,6 +551,16 @@ export class CityRoom extends DurableObject {
   }
   async getOnlineCount(){
     return this.ctx.getWebSockets().filter(s=>Boolean(s.deserializeAttachment()?.authenticated)).length;
+  }
+  async getPlayerPosition(characterId){
+    const socket=this.ctx.getWebSockets().find(s=>{
+      const state=s.deserializeAttachment();
+      return state?.authenticated&&state?.user?.characterId===characterId&&s.readyState===WebSocket.OPEN;
+    });
+    if(!socket)return null;
+    const state=socket.deserializeAttachment();
+    if(!state?.lastPositionAt||Date.now()-state.lastPositionAt>5000)return null;
+    return state.player||null;
   }
   async webSocketMessage(socket,raw){
     const text=typeof raw==="string"?raw:dec.decode(raw);
