@@ -1,155 +1,242 @@
 package com.nexusrp.mobile
 
-import android.app.Activity
+import android.annotation.SuppressLint
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.util.Log
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
+import java.io.FilterInputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val APP_ASSET_DOMAIN = "appassets.androidplatform.net"
+private const val GAME_ASSET_ORIGIN = "https://nexus-rp.pages.dev"
 
 /**
- * Native NEXUS RP launcher.
+ * NEXUS RP Android game client.
  *
- * The 3D game is hosted online. This app deliberately does not embed a WebView:
- * it hands the game URL to the user's installed browser instead.
+ * The HTML/JavaScript game interface is packaged inside the APK and served from
+ * AndroidX WebViewAssetLoader's secure local origin. Only large city data and
+ * optional 3D models are fetched from the static asset host; accounts and
+ * multiplayer continue to use the NEXUS RP API.
  */
-class MainActivity : Activity() {
-    private val backgroundColor = Color.rgb(11, 21, 28)
-    private val panel = Color.rgb(20, 35, 43)
-    private val gold = Color.rgb(197, 165, 117)
-    private val mainText = Color.rgb(241, 238, 230)
-    private val muted = Color.rgb(164, 179, 178)
+class MainActivity : android.app.Activity() {
+    private lateinit var gameView: WebView
 
-    private val gameUrl: String
-        get() = BuildConfig.DEFAULT_GAME_URL
-            .takeIf { it.startsWith("https://") }
-            ?: "https://nexus-rp.pages.dev"
+    private val assetLoader by lazy {
+        WebViewAssetLoader.Builder()
+            .setDomain(APP_ASSET_DOMAIN)
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this, "game"))
+            .build()
+    }
 
+    private inner class NexusAndroidBridge {
+        @JavascriptInterface
+        fun isEmbeddedApp(): Boolean = true
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = backgroundColor
-        window.navigationBarColor = backgroundColor
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        buildLauncher()
+        window.statusBarColor = android.graphics.Color.rgb(7, 17, 24)
+        window.navigationBarColor = android.graphics.Color.rgb(7, 17, 24)
+
+        gameView = WebView(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(7, 17, 24))
+            setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.userAgentString = settings.userAgentString + " NEXUSRP-Android"
+            addJavascriptInterface(NexusAndroidBridge(), "NEXUSAndroid")
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    val uri = request.url
+                    assetLoader.shouldInterceptRequest(uri)?.let { return it }
+
+                    // The app shell is local. Missing city/map/model files are fetched
+                    // from the static asset origin without navigating to its website.
+                    if (
+                        uri.scheme == "https" &&
+                        uri.host == APP_ASSET_DOMAIN &&
+                        request.method.equals("GET", ignoreCase = true)
+                    ) {
+                        return fetchRemoteGameAsset(uri)
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == "https" && uri.host == APP_ASSET_DOMAIN) return false
+                    if (uri.scheme == "https") {
+                        openExternal(uri)
+                        return true
+                    }
+                    return true
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest,
+                    error: android.webkit.WebResourceError
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        Log.e("NEXUS-RP", "Game page load failed: ${error.description}")
+                        Toast.makeText(
+                            this@MainActivity,
+                            "NEXUS RP could not open. Check your internet connection and retry.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: android.webkit.RenderProcessGoneDetail
+                ): Boolean {
+                    Log.e("NEXUS-RP", "Game renderer exited; crashed=${detail.didCrash()}")
+                    Toast.makeText(
+                        this@MainActivity,
+                        "The 3D game used too much memory. Close other apps and reopen NEXUS RP.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return true
+                }
+            }
+        }
+
+        setContentView(gameView)
+        gameView.loadUrl("https://$APP_ASSET_DOMAIN/index.html")
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
-    private fun buildLauncher() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(26), dp(30), dp(26), dp(26))
-            setBackgroundColor(backgroundColor)
-        }
-
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(30), dp(20), dp(30))
-            setBackgroundColor(panel)
-        }
-
-        top.addView(TextView(this).apply {
-            text = "NEXUS RP"
-            textSize = 30f
-            letterSpacing = 0.14f
-            gravity = Gravity.CENTER
-            setTextColor(gold)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-
-        top.addView(TextView(this).apply {
-            text = "YOUR CITY. YOUR STORY."
-            textSize = 11f
-            letterSpacing = 0.18f
-            gravity = Gravity.CENTER
-            setTextColor(mainText)
-            setPadding(0, dp(10), 0, dp(26))
-        })
-
-        top.addView(TextView(this).apply {
-            text = "Welcome to NEXUS RP"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(mainText)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        })
-
-        top.addView(TextView(this).apply {
-            text = "Enter the city, create your character and start your roleplay journey."
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(muted)
-            setLineSpacing(dp(4).toFloat(), 1f)
-            setPadding(0, dp(12), 0, dp(28))
-        })
-
-        val play = Button(this).apply {
-            text = "PLAY NEXUS RP"
-            textSize = 15f
-            isAllCaps = false
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            setTextColor(Color.rgb(25, 30, 29))
-            setBackgroundColor(gold)
-            minimumHeight = dp(54)
-            minHeight = dp(54)
-            setOnClickListener { openGame() }
-        }
-        top.addView(play, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
-        ))
-
-        root.addView(top, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
-
-        root.addView(TextView(this).apply {
-            text = "Secure browser launch · Online game · Internet required"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(muted)
-            setPadding(0, dp(22), 0, dp(12))
-        })
-
-        root.addView(TextView(this).apply {
-            text = "NEXUS RP Android Beta ${BuildConfig.VERSION_NAME}"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(110, 130, 134))
-        })
-
-        setContentView(root)
+    private fun openExternal(uri: Uri) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            .onFailure { Log.w("NEXUS-RP", "Could not open external link", it) }
     }
 
-    private fun openGame() {
-        val uri = runCatching { Uri.parse(gameUrl) }.getOrNull()
-        if (uri == null || uri.scheme != "https" || uri.host.isNullOrBlank()) {
-            Toast.makeText(this, "The NEXUS RP game address is invalid.", Toast.LENGTH_LONG).show()
-            return
-        }
+    private fun fetchRemoteGameAsset(uri: Uri): WebResourceResponse {
+        var connection: HttpURLConnection? = null
+        return try {
+            val target = URL(
+                GAME_ASSET_ORIGIN + (uri.encodedPath ?: "/") +
+                    (uri.encodedQuery?.let { "?$it" } ?: "")
+            )
+            connection = (target.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 120_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept", "*/*")
+                setRequestProperty("Accept-Encoding", "identity")
+                connect()
+            }
 
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            val status = connection.responseCode
+            val stream = if (status in 200..299) {
+                connection.inputStream
+            } else {
+                connection.errorStream ?: ByteArrayInputStream(ByteArray(0))
+            }
+            val contentType = connection.contentType.orEmpty()
+            val mimeType = contentType.substringBefore(';').trim().ifBlank {
+                mimeTypeFor(uri.lastPathSegment.orEmpty())
+            }
+            val encoding = if (
+                mimeType.startsWith("text/") ||
+                mimeType.contains("json") ||
+                mimeType.contains("javascript") ||
+                mimeType.contains("xml")
+            ) "utf-8" else null
+            val headers = linkedMapOf<String, String>()
+            connection.getHeaderField("Cache-Control")?.let { headers["Cache-Control"] = it }
+            connection.getHeaderField("ETag")?.let { headers["ETag"] = it }
+            connection.getHeaderField("Last-Modified")?.let { headers["Last-Modified"] = it }
+            connection.getHeaderField("Content-Length")?.let { headers["Content-Length"] = it }
+
+            val activeConnection = connection
+            val managedStream = object : FilterInputStream(stream) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        activeConnection.disconnect()
+                    }
+                }
+            }
+            WebResourceResponse(
+                mimeType,
+                encoding,
+                status,
+                connection.responseMessage?.ifBlank { "OK" } ?: "OK",
+                headers,
+                managedStream
+            )
         } catch (error: Exception) {
-            Toast.makeText(
-                this,
-                "No browser is available to open NEXUS RP.",
-                Toast.LENGTH_LONG
-            ).show()
+            connection?.disconnect()
+            Log.w("NEXUS-RP", "Game asset request failed: ${uri.encodedPath}", error)
+            WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                503,
+                "Service Unavailable",
+                mapOf("Cache-Control" to "no-store"),
+                ByteArrayInputStream("NEXUS RP asset server is unavailable.".toByteArray())
+            )
         }
+    }
+
+    private fun mimeTypeFor(fileName: String): String = when {
+        fileName.endsWith(".json", ignoreCase = true) -> "application/json"
+        fileName.endsWith(".js", ignoreCase = true) -> "text/javascript"
+        fileName.endsWith(".css", ignoreCase = true) -> "text/css"
+        fileName.endsWith(".svg", ignoreCase = true) -> "image/svg+xml"
+        fileName.endsWith(".png", ignoreCase = true) -> "image/png"
+        fileName.endsWith(".jpg", ignoreCase = true) || fileName.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
+        fileName.endsWith(".webp", ignoreCase = true) -> "image/webp"
+        fileName.endsWith(".woff2", ignoreCase = true) -> "font/woff2"
+        fileName.endsWith(".ttf", ignoreCase = true) -> "font/ttf"
+        else -> "application/octet-stream"
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::gameView.isInitialized && gameView.canGoBack()) {
+            gameView.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::gameView.isInitialized) {
+            gameView.stopLoading()
+            gameView.destroy()
+        }
+        super.onDestroy()
     }
 }
