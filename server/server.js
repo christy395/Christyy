@@ -141,6 +141,7 @@ async function createSchema() {
       reason TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
   await pool.query(
     "CREATE TABLE IF NOT EXISTS nexus_factions (" +
     "slug TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, requirements TEXT NOT NULL, recruiting BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
