@@ -35,13 +35,39 @@ brand = brand.replace('name:city.name});', 'name:city.name,accent:"#10cbd4"});')
 write('src/worldhood-brand.js', brand);
 
 let main = read('src/main.js');
+main = replaceRequired(main,
+  "import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';",
+  "import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog,createPersonBatch} from './person-model.js';",
+  'Family Registrar person model');
 if (!main.includes("import './nexus-brand.css';")) {
   main += "\nimport './nexus-brand.css';\n";
 }
 main = replaceRequired(main, "import {updateWorldhoodBrand} from './worldhood-brand.js';", "import {updateWorldhoodBrand} from './worldhood-brand.js';\nimport {createNexusOnline} from './nexus-online.js';", 'online client import');
 main = replaceRequired(main, 'const scene=new THREE.Scene();', 'const scene=new THREE.Scene();\nconst nexusOnline=createNexusOnline({scene,getActor:()=>travel?.actor||car,getMode:()=>travel?.mode||\'car\'});', 'online client initialization');
+main = replaceRequired(main,
+  "const nexusOnline=createNexusOnline({scene,getActor:()=>travel?.actor||car,getMode:()=>travel?.mode||'car'});",
+  "const nexusOnline=createNexusOnline({scene,getActor:()=>travel?.actor||car,getMode:()=>travel?.mode||'car'});\\nconst familyRegistrarNpc={id:'nexus-family-registrar',name:'Family Registrar',x:78.5,z:61.5,heading:Math.PI/2,speed:0,walking:false,talkable:true,visible:true,pose:'idle',gaitWalk:0,gaitRun:0,gaitPhase:0};\\nconst familyRegistrarLook=personLook(20261226,{shirt:'#263c4b',trousers:'#202a31',hair:'#241f1b',coat:.72,outer:'coat',accessory:null,phoneWalk:false,age:'adult'});\\nconst familyRegistrarBatch=createPersonBatch(1,{name:'NEXUS RP Family Registrar',castShadow:false});\\nscene.add(familyRegistrarBatch.group);",
+  'Government House Family Registrar NPC');
 main = replaceRequired(main, 'if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);}', 'nexusOnline.update(dt,{active:started&&!paused&&!mapOpen&&!!travel,actor:travel?.actor||car,mode:travel?.mode||\'car\',running:!!travel?.sprint});\n  if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);}', 'online client frame update');
+main = replaceRequired(main,
+  "const nearbyPeople=()=>[...(mobility?.people||[]),...detailPeople,...(marketShopRenderer?.vendors||[])];",
+  "const nearbyPeople=()=>[...(mobility?.people||[]),...detailPeople,...(marketShopRenderer?.vendors||[]),...(city?.id==='helsinki'?[familyRegistrarNpc]:[])];",
+  'Family Registrar interaction target');
+main = replaceRequired(main,
+  "if(!canTalk()||gullEncounter.snapshot().phase==='chase')return false;\\n  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
+  "if(!canTalk()||gullEncounter.snapshot().phase==='chase')return false;\\n  if(city?.id==='helsinki'&&Math.hypot(car.x-familyRegistrarNpc.x,car.z-familyRegistrarNpc.z)<=2.9){peopleInteraction?.close();marketShop?.close();nexusOnline.openFamilies(true);return true;}\\n  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
+  'Family Registrar interaction action');
+main = replaceRequired(main,
+  "flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)",
+  "flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)\\n  familyRegistrarBatch.group.visible=city?.id==='helsinki';\\n  if(familyRegistrarBatch.group.visible){familyRegistrarBatch.begin(car);familyRegistrarBatch.draw(familyRegistrarNpc,familyRegistrarLook,familyRegistrarNpc);familyRegistrarBatch.end();}",
+  'Family Registrar rendering');
 write('src/main.js', main);
+let interactionUi = read('src/people-interaction-ui.js');
+interactionUi = replaceRequired(interactionUi,
+  "const invitation=state.person?.vendor?'Talk to seller':'Say hello';",
+  "const invitation=state.person?.id==='nexus-family-registrar'?'Talk to Family Registrar':state.person?.vendor?'Talk to seller':'Say hello';",
+  'Family Registrar interaction label');
+write('src/people-interaction-ui.js', interactionUi);
 
 const css = `
 /* NEXUS RP identity layer — leaves the upstream city rendering untouched. */
