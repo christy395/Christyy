@@ -61,7 +61,8 @@ async function newPlayer(label) {
   if (!registered.token) throw new Error("Registration did not return a token.");
   const initial = await api("/api/me", "GET", undefined, registered.token);
   if (initial.character !== null) throw new Error("New account unexpectedly has a character.");
-  const characterName = "SmokeAlpha " + suffix.replace(/[0-9]/g, "a").slice(0, 8) + label.slice(0, 1);
+  const uniqueName = [...suffix].map((digit) => "abcdefghijklmnop"[Number.parseInt(digit, 16)]).join("");
+  const characterName = "Smoke " + uniqueName + label.slice(0, 1);
   const created = await api("/api/characters", "POST", { name: characterName }, registered.token);
   if (created.character?.name !== characterName) throw new Error("Character save failed.");
   const loggedIn = await api("/api/auth/login", "POST", { username, password });
