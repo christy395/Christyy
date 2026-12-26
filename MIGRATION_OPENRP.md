@@ -1,28 +1,31 @@
 # NEXUS RP — OpenRP migration
 
-## Status
+## Current migration status
 
-This branch pins the upstream OpenRP source as a Git submodule at `vendor/openrp`.
-The existing Worldhood-based client and Android build remain untouched while the migration is staged.
+- OpenRP is pinned as a Git submodule at `vendor/openrp`.
+- The current Worldhood client and production Android build remain untouched for rollback.
+- A migration CI workflow builds and checks the pinned OpenRP project and publishes a temporary web artifact.
+- Generated HTML metadata receives NEXUS RP branding; upstream source is not edited.
 
-- Upstream: https://github.com/DevanMetz/openrp
-- Pinned upstream revision: `c2029f087d2cfb69eb9950ce3c8e14a22f499e55`
-- Branding target: NEXUS RP
-- Client target: Android WebView plus web
-- Preserve: current NEXUS account and persistence services until a tested adapter or migration is ready.
-- Include: generated OpenRP city, renderer, movement, chat/social, jobs, shops and property systems where compatible.
-- Exclude: combat and weapon functionality.
+## What this stage proves
 
-## Required integration work
+The upstream OpenRP source can be fetched and its own type checks, tests, production smoke checks, and Wrangler dry-run can be run in CI. The web artifact is staged separately as `dist-openrp`; it does not replace the live site or the Android APK.
 
-1. Review upstream entry points, asset loading, WebSocket protocol and Durable Object assumptions.
-2. Build a NEXUS-branded OpenRP web client without changing the production entry point.
-3. Add Android touch controls, lifecycle handling, WebView bridge compatibility and local asset packaging.
-4. Decide and implement the backend boundary. OpenRP's `World` Durable Object protocol is not interchangeable with NEXUS's existing `CityRoom` and D1 APIs.
-5. Add adaptive graphics settings and profile frame time on real Android devices; do not advertise a target FPS until measured.
-6. Run upstream checks, NEXUS web build, Android Gradle build, and device smoke tests.
-7. Switch production only after the new APK and online services pass the checks above.
+## Remaining integration gates
 
-## Important compatibility note
+1. **Safe feature scope:** integrate the city, renderer, movement, chat/social, jobs, shops and property features. Combat and weapon systems are excluded.
+2. **NEXUS identity:** replace all user-facing OpenRP names, icons, metadata, server labels and onboarding text with NEXUS RP branding.
+3. **Backend:** OpenRP's `World` Durable Object, account endpoints and WebSocket protocol are not compatible with the existing NEXUS `CityRoom`/D1 API. Deploy as a separate staging Worker first, migrate data deliberately, and never reuse or overwrite production Durable Object migrations.
+4. **Android:** the current WebView loads local files under `appassets.androidplatform.net`. OpenRP's relative API and WebSocket requests therefore need a secure configurable remote-service origin/bridge before its built assets can work inside the APK. The existing Android packager expects Worldhood-only files and must be replaced only after that bridge is implemented.
+5. **Performance:** add mobile quality tiers, reduced pixel ratio, optional shadows, and device profiling. Validate frame times and memory on actual Android phones; no FPS or 500-player capacity claim is valid without tests.
+6. **Community readiness:** add server rules, privacy/terms, moderation/report flow, support contact, status page, maintenance notices, and a staffed Discord/community process before public launch.
+7. **Release:** run the web workflow, Android Gradle build, install on physical devices, test account creation/chat/reconnect/update flow, then create a release candidate. Switch production only after all gates pass.
 
-The current NEXUS build scripts clone and patch Worldhood and the Android packager expects Worldhood-specific output folders and files. Merely adding OpenRP or changing the submodule pointer does not complete the migration. Keep the existing client available for rollback until the replacement is verified.
+## Build the staged web client locally
+
+```bash
+git submodule update --init --recursive
+bash scripts/build-openrp-migration.sh
+```
+
+The staged output is `dist-openrp/`. It is not the production `dist/` directory.
