@@ -1,3 +1,3 @@
-[submodule "worldhood"]
-	path = worldhood
-	url = https://github.com/worldhood/worldhood.git
+[submodule "vendor/openrp"]
+	path = vendor/openrp
+	url = https://github.com/DevanMetz/openrp.git
