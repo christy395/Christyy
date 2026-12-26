@@ -371,6 +371,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   let installingAssets = false;
   let installController = null;
   let deferredInstallPrompt = null;
+  let installerNext = "game";
 
   const formatBytes = (bytes) => {
     if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
@@ -431,7 +432,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     el("nexus-install-fill").parentElement.setAttribute("aria-valuenow", String(percent));
   }
 
-  async function showGameInstaller() {
+  async function showGameInstaller(next = "game") {
+    installerNext = next;
     auth.hidden = false;
     document.body.append(auth);
     el("nexus-auth-form").hidden = true;
@@ -457,9 +459,9 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       );
       el("nexus-install-start").textContent = inspected.missing.length
         ? "Download " + formatBytes(inspected.missingBytes)
-        : "Enter the city";
+        : (installerNext === "account" ? "Continue to account" : "Enter the city");
       el("nexus-install-start").disabled = false;
-      el("nexus-install-start").dataset.ready = inspected.missing.length ? "download" : "enter";
+      el("nexus-install-start").dataset.ready = inspected.missing.length ? "download" : "continue";
     } catch (error) {
       el("nexus-install-status").textContent = error.message;
       el("nexus-install-start").textContent = "Retry check";
@@ -558,8 +560,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       };
       await Promise.all(Array.from({ length: 4 }, () => worker()));
       paintInstallProgress(totalBytes, totalBytes, totalFiles, totalFiles, "Download complete. All NEXUS RP game files are saved on this device.");
-      button.textContent = "Enter the city";
-      button.dataset.ready = "enter";
+      button.textContent = installerNext === "account" ? "Continue to account" : "Enter the city";
+      button.dataset.ready = "continue";
       button.disabled = false;
     } catch (error) {
       if (error.name === "AbortError") {
@@ -602,7 +604,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       showError("Create your character to enter NEXUS City.");
       return;
     }
-    await showGameInstaller();
+    await showGameInstaller("game");
   }
   async function signIn(action) {
     const username = el("nexus-user").value.trim();
@@ -619,9 +621,11 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   el("nexus-login").addEventListener("click", () => signIn("login"));
   el("nexus-install-start").addEventListener("click", () => {
     const action = el("nexus-install-start").dataset.ready;
-    if (action === "enter") enterGame();
-    else if (action === "download") installGameAssets();
-    else showGameInstaller();
+    if (action === "continue") {
+      if (installerNext === "account") showAccountForm();
+      else enterGame();
+    } else if (action === "download") installGameAssets();
+    else showGameInstaller(installerNext);
   });
   el("nexus-pwa-install").addEventListener("click", async () => {
     if (!deferredInstallPrompt) return;
@@ -711,8 +715,10 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     finishSignIn().catch((error) => {
       token = "";
       localStorage.removeItem(TOKEN_KEY);
-      showError("Sign in to the online server. " + error.message);
+      showAccountForm("Sign in to the online server. " + error.message);
     });
+  } else {
+    showGameInstaller("account");
   }
 
   function update(dt, state) {
