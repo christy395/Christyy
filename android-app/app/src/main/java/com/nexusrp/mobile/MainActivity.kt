@@ -445,7 +445,9 @@ class MainActivity : Activity() {
         webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
-        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
+        // Keep the game renderer at normal app priority while the 3D city is active.
+        // The previous waived-when-not-visible policy could let Android reclaim it aggressively.
+        webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
