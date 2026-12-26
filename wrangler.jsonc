@@ -6,7 +6,10 @@
   "durable_objects": {
     "bindings": [{ "name": "CITY_ROOMS", "class_name": "CityRoom" }]
   },
-  "migrations": [\n    { "tag": "v1", "new_sqlite_classes": ["CityRoom"] },\n    { "tag": "v2" }\n  ],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CityRoom"] },
+    { "tag": "v2" }
+  ],
   "d1_databases": [{
     "binding": "DB",
     "database_name": "nexus-rp-db",
