@@ -1,0 +1,7 @@
+services:
+  nexus-rp-preview:
+    image: ghcr.io/christy395/christyy:latest
+    container_name: nexus-rp-preview
+    restart: unless-stopped
+    ports:
+      - "8080:80"

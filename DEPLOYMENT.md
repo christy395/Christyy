@@ -1,44 +1,58 @@
 # NEXUS RP preview deployment
 
-## What the container does
+## What gets built
 
-The container downloads the exact Worldhood revision pinned in this project, applies the NEXUS RP branding script, builds the Vite client, and serves the static output with Nginx.
+GitHub Actions builds the pinned Worldhood client, applies the NEXUS RP branding script, and publishes a Docker image to:
 
-**It does not run an online multiplayer backend.** Worldhood's current upstream experience is single-player. Use this deployment for an owner preview of the existing city and controls only.
+`ghcr.io/christy395/christyy:latest`
 
-## Requirements
+The image serves the static browser game with Nginx. **It does not run an online multiplayer backend.** Upstream Worldhood is currently single-player. This is for an owner preview of the current city and controls only.
 
-- A Linux VPS with Docker Engine and the Docker Compose plugin.
-- Outbound HTTPS access during the image build so GitHub and npm dependencies can be downloaded.
-- Enough disk and memory for a Node/Vite build. Building on a low-memory 1-vCPU/2-GB VPS may fail; build the image on a larger build runner and transfer it to the VPS if that happens.
+## 1. Let GitHub build the image
 
-## Start
+After the workflow `Build and publish NEXUS RP preview` completes successfully, open the repository's Packages page. If the container package is private, change its visibility to Public so your VPS can pull it without credentials.
 
-From the repository root:
+## 2. Install Docker on the Linux VPS
+
+Install Docker Engine and the Docker Compose plugin using the official instructions for your Linux distribution.
+
+## 3. Start the preview
+
+From a folder on the VPS, download `docker-compose.server.yml` from this repository, then run:
 
 ```bash
-docker compose up -d --build
+docker compose -f docker-compose.server.yml pull
+docker compose -f docker-compose.server.yml up -d
 ```
 
-The preview is served on port 8080:
+The preview listens on port 8080:
 
 ```
 http://YOUR_SERVER_IP:8080
 ```
 
-Put it behind your HTTPS reverse proxy before sharing it publicly. Do not expose an unencrypted login system; this preview has no player-account system.
+Put it behind your HTTPS reverse proxy or Cloudflare Tunnel before sharing publicly. This preview has no player login or account system.
 
-## Manual Docker build
+## Update after a new image is published
+
+```bash
+docker compose -f docker-compose.server.yml pull
+docker compose -f docker-compose.server.yml up -d
+```
+
+## Local build (optional)
 
 ```bash
 docker build -t nexus-rp:preview .
 docker run -d --name nexus-rp-preview --restart unless-stopped -p 8080:80 nexus-rp:preview
 ```
 
+A 1-vCPU/2-GB VPS may struggle to build the large 3D project. The GitHub Actions runner performs the build; the VPS only downloads and serves the finished image.
+
 ## Android testing
 
-Open the HTTPS site in Chrome on Android. The existing Worldhood mobile driving controls are part of the upstream client. Test on several devices and reduce the game's quality settings on weaker phones if needed.
+Open the HTTPS site in Chrome on Android. Worldhood's existing mobile controls are part of the upstream client. Test on several devices; graphics quality and frame rate vary by device.
 
 ## Updating upstream
 
-The Dockerfile pins Worldhood to a specific commit for repeatable builds. Review the upstream changes, license and asset notices before changing `WORLDHOOD_COMMIT`.
+The Dockerfile pins Worldhood to a specific commit for repeatable builds. Review upstream changes, license, and asset notices before changing `WORLDHOOD_COMMIT`.
