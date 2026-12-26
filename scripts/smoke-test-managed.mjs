@@ -71,6 +71,18 @@ async function newPlayer(label) {
   const jobs = await api("/api/jobs", "GET", undefined, registered.token);
   if (!Array.isArray(factions.factions) || factions.factions.length < 5) throw new Error("Faction catalog is unavailable.");
   if (!Array.isArray(jobs.jobs) || jobs.jobs.length < 3) throw new Error("Civilian job catalog is unavailable.");
+  if (confirmed.character.level !== 1 || factions.level !== 1) throw new Error("New characters should start at level 1.");
+  const cityHall = factions.factions.find((faction) => faction.slug === "city-hall");
+  if (!cityHall || Number(cityHall.min_level) < 2) throw new Error("Organisation minimum-level data is unavailable.");
+  const blockedResponse = await fetch(API + "/api/factions/city-hall/apply", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + registered.token },
+    body: JSON.stringify({ note: "Smoke test application for level gating." })
+  });
+  const blockedBody = await blockedResponse.json().catch(() => ({}));
+  if (blockedResponse.status !== 403 || !String(blockedBody.error || "").includes("Level")) {
+    throw new Error("Server did not block an under-level organisation application.");
+  }
   return registered.token;
 }
 
