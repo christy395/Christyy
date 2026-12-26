@@ -54,7 +54,7 @@ jobs:
           tag_name: android-latest
           name: NEXUS RP Android Beta
           body: |
-            Debug-signed NEXUS RP Android beta, version 0.2.0.
+            NEXUS RP Android beta, version 0.2.1.
             Uses the Cloudflare-managed NEXUS RP game client and realtime backend.
             Requires Android 8.0 or later and an internet connection. This is a testing build, not a Play Store release.
           prerelease: true
