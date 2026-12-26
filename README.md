@@ -21,10 +21,12 @@ This repository packages the open-source [Worldhood](https://github.com/worldhoo
 - Shared online player positions with remote character and vehicle rendering.
 - Shared city text chat.
 - Starter civilian shift framework: taxi, parcel courier, bus driver, roadside mechanic, shop assistant and cycle courier.
-- PostgreSQL persistence for accounts, characters, completed shifts and wallet ledger.
+- PostgreSQL persistence for accounts, characters, completed shifts, wallet ledger, organization applications and memberships.
+- Organization register with City Hall, Metro Police, Federal Investigation Bureau, National Guard, Fire & Rescue, Emergency Medical Service, City Transit, Nexus News and fictional Independent Crews.
+- Staff-reviewed faction applications, with server-side staff access controlled by an environment allowlist.
 - WebSocket real-time connection with a configurable online connection cap.
 
-The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives, job-specific vehicles, housing, player-owned vehicles, inventory, businesses, organizations, administration tools, voice chat, mobile APK packaging and full moderation are not included yet.
+The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives and job-specific vehicles are not included yet. The organization feature is an application-and-membership starter system: faction-specific uniforms, duty tools, rank progression, missions and full moderation still need implementation. Housing, player-owned vehicles, inventory, businesses, voice chat and mobile APK packaging are also not included yet.
 
 ## Build and host
 

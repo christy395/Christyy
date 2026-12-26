@@ -19,6 +19,25 @@ const css = `
 .nexus-hud-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid #294356}.nexus-hud-panel.open{display:block}.nexus-hud select{width:100%;padding:9px;border-radius:9px;background:#07111e;color:#fff;border:1px solid #29445b}
 .nexus-hud small{display:block;color:#91a8bd;line-height:1.5;margin-top:6px}.nexus-chat-log{height:112px;overflow:auto;background:#07111e;border-radius:8px;padding:8px;margin:8px 0;color:#d9e8f5;white-space:pre-wrap}
 .nexus-chat-form{display:flex;gap:6px}.nexus-chat-form input{min-width:0;flex:1;border:1px solid #29445b;border-radius:8px;background:#07111e;color:white;padding:8px}
+.nexus-faction-panel{max-height:48vh;overflow:auto;padding-right:3px}
+.nexus-faction-kicker{margin:2px 0 9px;color:#8fa6b1;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.nexus-faction-current{padding:10px 11px;margin:0 0 10px;border-left:3px solid #c4a56c;background:#17232b;color:#f4efe4}
+.nexus-faction-current strong{display:block;font-size:13px;letter-spacing:.02em}.nexus-faction-current small{display:block;margin-top:3px;color:#aebdc2}
+.nexus-faction-note{box-sizing:border-box;width:100%;min-height:54px;resize:vertical;padding:9px;border:1px solid #344b57;border-radius:7px;background:#09141c;color:#edf4f4;font:12px/1.45 Inter,system-ui,sans-serif}
+.nexus-faction-list{display:grid;gap:7px;margin-top:9px}
+.nexus-faction-card{padding:10px 11px;border:1px solid #30434d;border-radius:8px;background:#0c1820}
+.nexus-faction-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.nexus-faction-card h3{margin:2px 0 5px;color:#f0f4f1;font-size:14px;font-weight:750;letter-spacing:-.01em}
+.nexus-faction-card p{margin:4px 0;color:#a9bbc0;font-size:11px;line-height:1.45}
+.nexus-faction-type{color:#b9a47c;font-size:9px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+.nexus-faction-status{flex-shrink:0;padding:4px 6px;border:1px solid #425761;border-radius:4px;color:#c4d3d4;font-size:9px;letter-spacing:.04em;text-transform:uppercase}
+.nexus-faction-card button{margin-top:7px;padding:7px 10px;background:#c2a16c;color:#1c1b17;font-size:11px}
+.nexus-faction-card button:disabled{background:#293a41;color:#9babad;cursor:default}
+.nexus-faction-feedback{min-height:17px;margin-top:6px;color:#d8bd87;font-size:11px}
+.nexus-faction-admin{margin-top:12px;padding-top:10px;border-top:1px solid #394b52}
+.nexus-faction-review{padding:9px 0;border-bottom:1px solid #263943}
+.nexus-faction-review strong{display:block;color:#eaf0ed;font-size:12px}.nexus-faction-review p{margin:4px 0;color:#aab9bd;font-size:11px;line-height:1.4}
+.nexus-faction-review-actions{display:flex;gap:6px}.nexus-faction-review-actions button{padding:6px 9px;font-size:10px}.nexus-faction-review-actions button.reject{background:#34434a;color:#e3e9e7}
 @media(max-width:600px){.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}.nexus-auth-card{padding:21px}}
 `;
 let stylesReady = false;
@@ -83,12 +102,24 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   hud.innerHTML = `
     <div class="nexus-hud-head"><span class="nexus-hud-brand">NEXUS RP</span><span id="nexus-online-status" class="nexus-hud-status">Connecting…</span></div>
     <div id="nexus-hud-meta" class="nexus-hud-meta"></div>
-    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
+    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
     <div class="nexus-hud-panel" id="nexus-jobs-panel">
       <select id="nexus-job-select"></select><small id="nexus-job-description">Choose a civilian job.</small>
       <div class="nexus-hud-actions" style="margin-top:8px"><button type="button" id="nexus-job-start">Start shift</button><button type="button" class="secondary" id="nexus-job-complete">Complete shift</button><button type="button" class="secondary" id="nexus-job-cancel">Cancel</button></div>
       <small id="nexus-job-status"></small>
       <small>Starter milestone: shifts are time-gated. Route objectives and job vehicles are still being developed.</small>
+    </div>
+    <div class="nexus-hud-panel nexus-faction-panel" id="nexus-factions-panel">
+      <div class="nexus-faction-kicker">Nexus City · Organization Register</div>
+      <div id="nexus-faction-current" class="nexus-faction-current"><strong>No organization joined</strong><small>Apply to a department or group. Membership is reviewed by staff.</small></div>
+      <label for="nexus-faction-note" class="nexus-faction-kicker">Application introduction</label>
+      <textarea id="nexus-faction-note" class="nexus-faction-note" maxlength="280" placeholder="Introduce your character and why they fit this organization…"></textarea>
+      <div id="nexus-faction-feedback" class="nexus-faction-feedback" role="status"></div>
+      <div id="nexus-faction-list" class="nexus-faction-list"></div>
+      <section id="nexus-faction-admin" class="nexus-faction-admin" hidden>
+        <div class="nexus-faction-kicker">Staff Desk · Pending Applications</div>
+        <div id="nexus-faction-admin-list"></div>
+      </section>
     </div>
     <div class="nexus-hud-panel" id="nexus-chat-panel">
       <div id="nexus-chat-log" class="nexus-chat-log" aria-live="polite"></div>
@@ -243,6 +274,43 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       ? data.activeJob.label + " active · " + data.activeJob.elapsedSeconds + "/" + data.activeJob.minSeconds + " seconds"
       : "No active shift.";
   }
+  async function loadFactions() {
+    const data = await api("/factions");
+    const current = el("nexus-faction-current");
+    const list = el("nexus-faction-list");
+    const membership = data.membership;
+    current.innerHTML = membership
+      ? "<strong>" + escapeText(membership.name) + "</strong><small>" + escapeText(membership.rank_name) + " · Member since " + escapeText(new Date(membership.joined_at).toLocaleDateString()) + "</small>"
+      : "<strong>No organization joined</strong><small>Apply to a department or group. Membership is reviewed by staff.</small>";
+    list.innerHTML = data.factions.map((faction) => {
+      const isMember = membership && membership.slug === faction.slug;
+      const pending = faction.application_status === "pending";
+      const rejected = faction.application_status === "rejected";
+      const status = isMember ? "Active member" : pending ? "Under review" : rejected ? "Not selected" : "Open";
+      const disabled = Boolean(membership) || pending || !faction.recruiting;
+      const action = isMember ? "Joined" : pending ? "Application sent" : !faction.recruiting ? "Closed" : rejected ? "Apply again" : "Apply";
+      return '<article class="nexus-faction-card">' +
+        '<div class="nexus-faction-card-top"><div><div class="nexus-faction-type">' + escapeText(faction.category.replace(/-/g, " ")) + '</div><h3>' + escapeText(faction.name) + '</h3></div>' +
+        '<span class="nexus-faction-status">' + escapeText(status) + '</span></div>' +
+        '<p>' + escapeText(faction.description) + '</p><p><strong>Entry:</strong> ' + escapeText(faction.requirements) + '</p>' +
+        '<button type="button" data-faction-apply="' + escapeText(faction.slug) + '"' + (disabled ? " disabled" : "") + '>' + action + '</button></article>';
+    }).join("");
+    el("nexus-faction-admin").hidden = !profile?.user?.isAdmin;
+    if (profile?.user?.isAdmin) await loadAdminApplications();
+  }
+
+  async function loadAdminApplications() {
+    const container = el("nexus-faction-admin-list");
+    if (!profile?.user?.isAdmin) return;
+    const data = await api("/admin/faction-applications");
+    container.innerHTML = data.applications.length ? data.applications.map((application) =>
+      '<article class="nexus-faction-review"><strong>' + escapeText(application.character_name) + ' · ' + escapeText(application.faction_name) + '</strong>' +
+      '<p>Account: ' + escapeText(application.username) + '<br>Note: ' + escapeText(application.note) + '</p>' +
+      '<div class="nexus-faction-review-actions"><button type="button" data-faction-review="' + escapeText(application.id) + '" data-decision="approve">Approve</button>' +
+      '<button type="button" class="reject" data-faction-review="' + escapeText(application.id) + '" data-decision="reject">Decline</button></div></article>'
+    ).join("") : "<small>No applications waiting for review.</small>";
+  }
+
   async function finishSignIn() {
     profile = await api("/me");
     if (!profile.character) {
@@ -304,9 +372,31 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     try { await api("/jobs/cancel", { method: "POST", body: "{}" }); await loadJobs(); }
     catch (error) { el("nexus-job-status").textContent = error.message; }
   });
+  el("nexus-faction-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-faction-apply]");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    el("nexus-faction-feedback").textContent = "Sending application…";
+    try {
+      await api("/factions/" + encodeURIComponent(button.dataset.factionApply) + "/apply", { method: "POST", body: JSON.stringify({ note: el("nexus-faction-note").value.trim() }) });
+      el("nexus-faction-note").value = "";
+      el("nexus-faction-feedback").textContent = "Application sent. Staff will review it.";
+      await loadFactions();
+    } catch (error) { el("nexus-faction-feedback").textContent = error.message; button.disabled = false; }
+  });
+  el("nexus-faction-admin-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-faction-review]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await api("/admin/faction-applications/" + encodeURIComponent(button.dataset.factionReview) + "/review", { method: "POST", body: JSON.stringify({ decision: button.dataset.decision }) });
+      await loadFactions();
+    } catch (error) { el("nexus-faction-admin-list").prepend(document.createTextNode(error.message)); button.disabled = false; }
+  });
   hud.querySelectorAll("[data-panel]").forEach((button) => button.addEventListener("click", () => {
     const panel = el("nexus-" + button.dataset.panel + "-panel");
     panel.classList.toggle("open");
+    if (button.dataset.panel === "factions" && panel.classList.contains("open")) loadFactions().catch((error) => { el("nexus-faction-feedback").textContent = error.message; });
   }));
   el("nexus-chat-form").addEventListener("submit", (event) => {
     event.preventDefault();

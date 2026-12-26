@@ -25,6 +25,7 @@ services:
       DATABASE_SSL: "false"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       MAX_ONLINE_PLAYERS: ${MAX_ONLINE_PLAYERS:-200}
+      ADMIN_USERNAMES: ${ADMIN_USERNAMES:-}
     depends_on:
       db:
         condition: service_healthy

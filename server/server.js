@@ -5,13 +5,14 @@ import pg from "pg";
 import { createServer } from "node:http";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
-import { JOBS, JOB_BY_KEY, validUsername, validCharacterName, normalizePosition, movementLimit, rewardFor } from "./rules.js";
+import { JOBS, FACTIONS, JOB_BY_KEY, validUsername, validCharacterName, normalizePosition, movementLimit, rewardFor } from "./rules.js";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 3001);
 const DATABASE_URL = process.env.DATABASE_URL;
 const JWT_SECRET = process.env.JWT_SECRET || "";
 const MAX_ONLINE_PLAYERS = Math.max(1, Math.min(1000, Number(process.env.MAX_ONLINE_PLAYERS || 200)));
+const GAME_ADMIN_USERNAMES = new Set(String(process.env.ADMIN_USERNAMES || "").split(",").map((name) => name.trim().toLowerCase()).filter(Boolean));
 
 if (!DATABASE_URL) throw new Error("DATABASE_URL is required");
 if (JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
@@ -89,6 +90,19 @@ async function requireAuth(req, res, next) {
   next();
 }
 
+async function requireGameAdmin(req, res, next) {
+  const result = await pool.query("SELECT username FROM nexus_users WHERE id = $1", [req.userId]);
+  if (!result.rows[0] || !isGameAdmin(result.rows[0].username)) {
+    return res.status(403).json({ error: "Staff access is required for this action." });
+  }
+  next();
+}
+
+
+function isGameAdmin(username) {
+  return GAME_ADMIN_USERNAMES.has(String(username || "").trim().toLowerCase());
+}
+
 async function createSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS nexus_users (
@@ -127,7 +141,29 @@ async function createSchema() {
       reason TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
-  `);
+  await pool.query(
+    "CREATE TABLE IF NOT EXISTS nexus_factions (" +
+    "slug TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL, requirements TEXT NOT NULL, recruiting BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
+    ");" +
+    "CREATE TABLE IF NOT EXISTS nexus_faction_applications (" +
+    "id UUID PRIMARY KEY DEFAULT gen_random_uuid(), character_id UUID NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE, " +
+    "faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug), note TEXT NOT NULL DEFAULT '', " +
+    "status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')), submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), " +
+    "reviewed_at TIMESTAMPTZ, reviewed_by UUID REFERENCES nexus_users(id), UNIQUE(character_id, faction_slug)" +
+    ");" +
+    "CREATE INDEX IF NOT EXISTS nexus_faction_applications_pending ON nexus_faction_applications(status, submitted_at);" +
+    "CREATE TABLE IF NOT EXISTS nexus_faction_memberships (" +
+    "character_id UUID PRIMARY KEY REFERENCES nexus_characters(id) ON DELETE CASCADE, faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug), " +
+    "rank_name TEXT NOT NULL DEFAULT 'Member', joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()" +
+    ");"
+  );
+  for (const faction of FACTIONS) {
+    await pool.query(
+      "INSERT INTO nexus_factions(slug, name, category, description, requirements) VALUES($1,$2,$3,$4,$5) " +
+      "ON CONFLICT(slug) DO UPDATE SET name=EXCLUDED.name, category=EXCLUDED.category, description=EXCLUDED.description, requirements=EXCLUDED.requirements",
+      [faction.slug, faction.name, faction.category, faction.description, faction.requirements]
+    );
+  }
 }
 
 async function getProfile(userId) {
@@ -139,7 +175,7 @@ async function getProfile(userId) {
   const row = result.rows[0];
   if (!row) return null;
   return {
-    user: { id: row.user_id, username: row.username },
+    user: { id: row.user_id, username: row.username, isAdmin: isGameAdmin(row.username) },
     character: row.character_id ? {
       id: row.character_id,
       name: row.character_name,
@@ -295,6 +331,81 @@ app.post("/api/jobs/cancel", requireAuth, async (req, res) => {
     [profile.character.id]
   );
   res.json({ ok: true });
+});
+
+app.get("/api/factions", requireAuth, async (req, res) => {
+  const profile = await getProfile(req.userId);
+  if (!profile?.character) return res.status(409).json({ error: "Create a character first." });
+  const [catalog, membership] = await Promise.all([
+    pool.query(
+      "SELECT f.slug, f.name, f.category, f.description, f.requirements, f.recruiting, a.status AS application_status " +
+      "FROM nexus_factions f LEFT JOIN nexus_faction_applications a ON a.faction_slug = f.slug AND a.character_id = $1 " +
+      "ORDER BY CASE f.category WHEN 'government' THEN 1 WHEN 'law-enforcement' THEN 2 WHEN 'defense' THEN 3 " +
+      "WHEN 'emergency' THEN 4 WHEN 'public-service' THEN 5 WHEN 'media' THEN 6 ELSE 7 END, f.name",
+      [profile.character.id]
+    ),
+    pool.query(
+      "SELECT m.faction_slug AS slug, f.name, m.rank_name, m.joined_at FROM nexus_faction_memberships m " +
+      "JOIN nexus_factions f ON f.slug = m.faction_slug WHERE m.character_id = $1",
+      [profile.character.id]
+    )
+  ]);
+  res.json({ factions: catalog.rows, membership: membership.rows[0] || null });
+});
+
+app.post("/api/factions/:slug/apply", requireAuth, async (req, res) => {
+  const slug = String(req.params.slug || "").toLowerCase();
+  const note = String(req.body?.note || "").trim().slice(0, 280);
+  if (!/^[a-z0-9-]{2,40}$/.test(slug)) return res.status(400).json({ error: "Choose a valid organization." });
+  if (note.length < 8) return res.status(400).json({ error: "Add a short introduction before applying." });
+  const profile = await getProfile(req.userId);
+  if (!profile?.character) return res.status(409).json({ error: "Create a character first." });
+  const member = await pool.query("SELECT faction_slug FROM nexus_faction_memberships WHERE character_id = $1", [profile.character.id]);
+  if (member.rows[0]) return res.status(409).json({ error: "Your character already belongs to an organization." });
+  const faction = await pool.query("SELECT slug FROM nexus_factions WHERE slug = $1 AND recruiting = TRUE", [slug]);
+  if (!faction.rows[0]) return res.status(404).json({ error: "That organization is not currently accepting applications." });
+  const saved = await pool.query(
+    "INSERT INTO nexus_faction_applications(character_id, faction_slug, note) VALUES($1,$2,$3) " +
+    "ON CONFLICT(character_id, faction_slug) DO UPDATE SET status='pending', note=EXCLUDED.note, submitted_at=NOW(), reviewed_at=NULL, reviewed_by=NULL " +
+    "WHERE nexus_faction_applications.status='rejected' RETURNING id",
+    [profile.character.id, slug, note]
+  );
+  if (!saved.rows[0]) return res.status(409).json({ error: "An application for this organization is already waiting or has already been approved." });
+  res.status(201).json({ ok: true, applicationId: saved.rows[0].id });
+});
+
+app.get("/api/admin/faction-applications", requireAuth, requireGameAdmin, async (req, res) => {
+  const result = await pool.query(
+    "SELECT a.id, a.note, a.submitted_at, c.name AS character_name, u.username, f.name AS faction_name, f.slug AS faction_slug " +
+    "FROM nexus_faction_applications a JOIN nexus_characters c ON c.id = a.character_id " +
+    "JOIN nexus_users u ON u.id = c.user_id JOIN nexus_factions f ON f.slug = a.faction_slug " +
+    "WHERE a.status = 'pending' ORDER BY a.submitted_at ASC LIMIT 100"
+  );
+  res.json({ applications: result.rows });
+});
+
+app.post("/api/admin/faction-applications/:applicationId/review", requireAuth, requireGameAdmin, async (req, res) => {
+  const applicationId = String(req.params.applicationId || "");
+  const decision = String(req.body?.decision || "");
+  if (!/^[0-9a-f-]{36}$/i.test(applicationId)) return res.status(400).json({ error: "Invalid application reference." });
+  if (!["approve", "reject"].includes(decision)) return res.status(400).json({ error: "Choose approve or reject." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query("SELECT id, character_id, faction_slug, status FROM nexus_faction_applications WHERE id = $1 FOR UPDATE", [applicationId]);
+    const application = result.rows[0];
+    if (!application) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Application not found." }); }
+    if (application.status !== "pending") { await client.query("ROLLBACK"); return res.status(409).json({ error: "This application has already been reviewed." }); }
+    if (decision === "approve") {
+      const membership = await client.query("INSERT INTO nexus_faction_memberships(character_id, faction_slug, rank_name) VALUES($1,$2,'Member') ON CONFLICT(character_id) DO NOTHING RETURNING character_id", [application.character_id, application.faction_slug]);
+      if (!membership.rows[0]) { await client.query("ROLLBACK"); return res.status(409).json({ error: "This character already belongs to another organization." }); }
+    }
+    const status = decision === "approve" ? "approved" : "rejected";
+    await client.query("UPDATE nexus_faction_applications SET status=$1, reviewed_at=NOW(), reviewed_by=$2 WHERE id=$3", [status, req.userId, applicationId]);
+    await client.query("COMMIT");
+    res.json({ ok: true, status });
+  } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+  finally { client.release(); }
 });
 
 app.get("/api/leaderboard", async (req, res) => {

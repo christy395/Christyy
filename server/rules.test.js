@@ -27,3 +27,13 @@ test("civilian job rewards require the server-side minimum duration", () => {
   assert.equal(rewardFor("unknown", 500), null);
   assert.ok(movementLimit("car") > movementLimit("walk"));
 });
+
+test("faction register has unique slugs and supported roleplay categories", async () => {
+  const { FACTIONS } = await import("./rules.js");
+  const slugs = FACTIONS.map((faction) => faction.slug);
+  assert.equal(new Set(slugs).size, FACTIONS.length);
+  assert.ok(FACTIONS.some((faction) => faction.category === "law-enforcement" && faction.name.includes("Federal")));
+  assert.ok(FACTIONS.some((faction) => faction.category === "defense"));
+  assert.ok(FACTIONS.some((faction) => faction.category === "government"));
+  assert.ok(FACTIONS.some((faction) => faction.category === "underworld"));
+});

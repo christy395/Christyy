@@ -36,10 +36,11 @@ cat > .env <<'EOF'
 POSTGRES_PASSWORD=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
 JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS_LONG
 MAX_ONLINE_PLAYERS=200
+ADMIN_USERNAMES=YOUR_OWNER_USERNAME
 EOF
 ```
 
-Generate secrets on the host with `openssl rand -hex 32`, then replace both placeholder values. Keep `.env` private and never commit it to GitHub.
+Generate secrets on the host with `openssl rand -hex 32`, then replace both placeholder values. Set `ADMIN_USERNAMES` to the exact username of the owner/staff account (comma-separated for multiple staff). Create that account in the game before enabling the allowlist, then restart the API container. Admin access is enforced by the server; hiding the staff panel in the browser is not the security boundary. Keep `.env` private and never commit it to GitHub.
 
 ## 3. Start the stack
 
@@ -77,4 +78,4 @@ docker compose up -d
 
 The default connection cap is 200, but it is only a limit enforced by the server. It does not demonstrate that the deployment can handle 200 players smoothly. The API snapshots nearby players at 10 updates per second and limits remote visibility to 600 metres; this still needs real load testing on the chosen host.
 
-The current civilian shift payout is time-gated and server-recorded, but route completion is not validated yet. Housing, owned vehicle persistence, inventory, full economy systems, organizations, moderation/admin interfaces, voice, and native Android app packaging are not part of this milestone. Do not announce those systems as live until they are implemented and tested.
+The current civilian shift payout is time-gated and server-recorded, but route completion is not validated yet. The organization register supports applications, one active membership per character and staff approval/rejection. Faction-specific uniforms, duty tools, rank progression, missions and full moderation are still future work. Housing, owned vehicle persistence, inventory, voice and native Android app packaging are also not part of this milestone.

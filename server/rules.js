@@ -7,6 +7,18 @@ export const JOBS = Object.freeze([
   { key: "courier", label: "Cycle Courier", description: "Carry small orders across nearby districts.", reward: 200, xp: 26, minSeconds: 35 }
 ]);
 
+export const FACTIONS = Object.freeze([
+  Object.freeze({ slug: "city-hall", name: "City Hall", category: "government", description: "Shape city services, public projects and community decisions.", requirements: "A clear character background and a short interview." }),
+  Object.freeze({ slug: "metro-police", name: "Metro Police Department", category: "law-enforcement", description: "Public-safety, traffic and incident roleplay across the city.", requirements: "A clean roleplay record and department interview." }),
+  Object.freeze({ slug: "federal-bureau", name: "Federal Investigation Bureau", category: "law-enforcement", description: "High-level civic casework, interviews and inter-agency roleplay.", requirements: "Police or civic experience is helpful; an interview is required." }),
+  Object.freeze({ slug: "national-guard", name: "National Guard", category: "defense", description: "Ceremonial, logistics, disaster-response and public-service roleplay.", requirements: "A character history and unit interview." }),
+  Object.freeze({ slug: "fire-rescue", name: "Fire & Rescue Service", category: "emergency", description: "Emergency response, rescue scenes and public education roleplay.", requirements: "Teamwork and a short service interview." }),
+  Object.freeze({ slug: "medical-service", name: "Emergency Medical Service", category: "emergency", description: "Medical response, patient transport and hospital roleplay.", requirements: "A service interview and calm communication." }),
+  Object.freeze({ slug: "city-transit", name: "City Transit Authority", category: "public-service", description: "Keep buses, routes and everyday city transport moving.", requirements: "A character background and route-service interview." }),
+  Object.freeze({ slug: "nexus-news", name: "Nexus News Network", category: "media", description: "Cover city events, interview residents and publish community stories.", requirements: "A short sample story or an interview." }),
+  Object.freeze({ slug: "independent-crews", name: "Independent Crews", category: "underworld", description: "Fictional underground character groups focused on social stories, rivalries and reputation roleplay.", requirements: "A character backstory and crew interview; keep all play fictional and within server rules." })
+]);
+
 export const JOB_BY_KEY = new Map(JOBS.map((job) => [job.key, job]));
 
 export function validUsername(value) {
