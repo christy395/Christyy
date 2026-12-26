@@ -1,0 +1,9 @@
+services:
+  nexus-rp-preview:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexus-rp-preview
+    restart: unless-stopped
+    ports:
+      - "${NEXUS_PORT:-8080}:80"

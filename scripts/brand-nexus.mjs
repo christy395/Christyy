@@ -1,0 +1,68 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve(process.argv[2] || 'worldhood');
+const read = (path) => readFileSync(resolve(root, path), 'utf8');
+const write = (path, value) => writeFileSync(resolve(root, path), value);
+
+function replaceRequired(source, from, to, label) {
+  if (source.includes(to)) return source;
+  if (!source.includes(from)) throw new Error(`Could not find expected upstream marker: ${label}`);
+  return source.replaceAll(from, to);
+}
+
+let html = read('index.html');
+html = replaceRequired(html, '<title>worldhood — Explore the world</title>', '<title>NEXUS RP — Live the city</title>', 'page title');
+html = replaceRequired(html, 'Explore the world, and build your own corner of it. An open-source city playground to drive, walk, cycle and explore.', 'NEXUS RP — explore a detailed 3D city in this early standalone game preview.', 'description');
+html = html.replaceAll('<meta property="og:site_name" content="worldhood" />', '<meta property="og:site_name" content="NEXUS RP" />');
+html = html.replaceAll('<meta property="og:title" content="worldhood" />', '<meta property="og:title" content="NEXUS RP" />');
+html = html.replaceAll('<meta property="og:description" content="check out some hoods, then build your own." />', '<meta property="og:description" content="NEXUS RP — live the city." />');
+html = html.replaceAll('aria-label="worldhood home"', 'aria-label="NEXUS RP home"');
+html = html.replaceAll('<span class="brand-name">worldhood</span>', '<span class="brand-name">NEXUS RP</span><span class="brand-light">ROLEPLAY CITY</span>');
+html = replaceRequired(html, '<p class="boot-tagline">check out some hoods,<br />then build your own.</p>', '<p class="boot-tagline">YOUR CITY.<br />YOUR STORY.</p>', 'boot tagline');
+html = html.replaceAll('Angled 3D driving view of Helsinki city centre', 'NEXUS RP 3D city preview');
+html = html.replaceAll('<span id="start-label">Let’s explore</span>', '<span id="start-label">Enter the city</span>');
+// Remove upstream analytics from this derivative; gameplay does not depend on it.
+html = html.replaceAll('<script defer src="https://morning-report.literate.workers.dev/a.js" data-site="worldhood.org"></script>', '');
+write('index.html', html);
+
+let brand = read('src/worldhood-brand.js');
+brand = brand.replaceAll('worldhood — ${name}', 'NEXUS RP — ${name}');
+brand = brand.replaceAll('worldhood · ${city.name}', 'NEXUS RP · ${city.name}');
+brand = brand.replaceAll('You’re exploring ${city.name}', 'NEXUS RP · ${city.name}');
+brand = brand.replace('name:city.name});', 'name:city.name,accent:"#10cbd4"});');
+write('src/worldhood-brand.js', brand);
+
+let main = read('src/main.js');
+if (!main.includes("import './nexus-brand.css';")) {
+  main += "\nimport './nexus-brand.css';\n";
+}
+write('src/main.js', main);
+
+const css = `
+/* NEXUS RP identity layer — leaves the upstream city rendering untouched. */
+.wordmark {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: .035em;
+}
+.wordmark .brand-name { color: #101a2a; }
+.brand-light {
+  display: block;
+  margin-top: 3px;
+  color: #087f91;
+  font: 700 9px/1.2 Inter, ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: .19em;
+}
+.boot-tagline {
+  color: #0b8793;
+  font-weight: 700;
+  letter-spacing: .09em;
+}
+@media (max-width: 700px) {
+  .brand-light { font-size: 8px; letter-spacing: .16em; }
+}
+`;
+write('src/nexus-brand.css', css.trimStart());
+
+console.log('NEXUS RP branding applied to', root);
