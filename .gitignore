@@ -6,3 +6,9 @@ server/node_modules/
 dist/
 *.log
 .DS_Store
+
+android-app/.gradle/
+android-app/local.properties
+android-app/**/build/
+*.apk
+*.aab
