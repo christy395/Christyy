@@ -39,6 +39,16 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS nexus_faction_applications(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug),note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected')),submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT REFERENCES nexus_users(id),UNIQUE(character_id,faction_slug))`,
   `CREATE INDEX IF NOT EXISTS nexus_faction_applications_pending ON nexus_faction_applications(status,submitted_at)`,
   `CREATE TABLE IF NOT EXISTS nexus_faction_memberships(character_id TEXT PRIMARY KEY REFERENCES nexus_characters(id) ON DELETE CASCADE,faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug),rank_name TEXT NOT NULL DEFAULT 'Member',joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_families(id TEXT PRIMARY KEY,name TEXT NOT NULL,name_key TEXT NOT NULL UNIQUE,tag TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',owner_character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_family_members(character_id TEXT PRIMARY KEY REFERENCES nexus_characters(id) ON DELETE CASCADE,family_id TEXT NOT NULL REFERENCES nexus_families(id) ON DELETE CASCADE,role TEXT NOT NULL DEFAULT 'Member' CHECK(role IN('Owner','Member')),joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS nexus_family_members_family ON nexus_family_members(family_id,joined_at)`,
+  `CREATE TABLE IF NOT EXISTS nexus_family_applications(id TEXT PRIMARY KEY,family_id TEXT NOT NULL REFERENCES nexus_families(id) ON DELETE CASCADE,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected')),submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,UNIQUE(family_id,character_id))`,
+  `CREATE INDEX IF NOT EXISTS nexus_family_applications_pending ON nexus_family_applications(family_id,status,submitted_at)`,
+  `CREATE TABLE IF NOT EXISTS nexus_org_work_runs(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug),status TEXT NOT NULL CHECK(status IN('active','completed','cancelled')),started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT,payout INTEGER NOT NULL DEFAULT 0,xp INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS nexus_one_active_org_work ON nexus_org_work_runs(character_id) WHERE status='active'`,
+  `CREATE TABLE IF NOT EXISTS nexus_org_reward_claims(run_id TEXT PRIMARY KEY REFERENCES nexus_org_work_runs(id) ON DELETE CASCADE,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,cash INTEGER NOT NULL,xp INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TRIGGER IF NOT EXISTS nexus_org_reward_apply AFTER INSERT ON nexus_org_reward_claims BEGIN UPDATE nexus_characters SET cash=cash+NEW.cash,xp=xp+NEW.xp,level=CAST((xp+NEW.xp)/500 AS INTEGER)+1 WHERE id=NEW.character_id; INSERT INTO nexus_ledger(character_id,amount,reason) VALUES(NEW.character_id,NEW.cash,'Organization work payout'); END`,
+  `CREATE TABLE IF NOT EXISTS nexus_admin_audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,admin_user_id TEXT NOT NULL REFERENCES nexus_users(id),character_id TEXT REFERENCES nexus_characters(id) ON DELETE SET NULL,action TEXT NOT NULL,amount INTEGER,details TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS nexus_system_secrets(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS nexus_auth_attempts(rate_key TEXT PRIMARY KEY,hits INTEGER NOT NULL,reset_at INTEGER NOT NULL)`
 ];
@@ -145,7 +155,8 @@ async function checkPassword(value, saved) {
 
 function validUser(v){return typeof v==="string"&&/^[a-zA-Z0-9_]{3,20}$/.test(v.trim());}
 function validName(v){return typeof v==="string"&&/^[\p{L}][\p{L} '-]{1,23}$/u.test(v.trim());}
-function admin(name,env){return String(env.ADMIN_USERNAMES||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(name||"").trim().toLowerCase());}
+function mainAdmin(name,env){return String(env.MAIN_ADMIN_USERNAMES||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(name||"").trim().toLowerCase());}
+function admin(name,env){return mainAdmin(name,env)||String(env.ADMIN_USERNAMES||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(name||"").trim().toLowerCase());}
 function movementLimit(mode){return ({car:75,walk:8,bike:32,scooter:18})[mode]??0;}
 function normalizePos(v){
   if(!v||typeof v!=="object")return null;
@@ -177,7 +188,7 @@ async function profile(env,id){
     "SELECT u.id user_id,u.username,c.id character_id,c.name character_name,c.cash,c.bank,c.level,c.xp FROM nexus_users u LEFT JOIN nexus_characters c ON c.user_id=u.id WHERE u.id=?"
   ).bind(id).first();
   if(!r)return null;
-  return {user:{id:r.user_id,username:r.username,isAdmin:admin(r.username,env)},character:r.character_id?{id:r.character_id,name:r.character_name,cash:Number(r.cash),bank:Number(r.bank),level:Number(r.level),xp:Number(r.xp)}:null};
+  return {user:{id:r.user_id,username:r.username,isAdmin:admin(r.username,env),isMainAdmin:mainAdmin(r.username,env)},character:r.character_id?{id:r.character_id,name:r.character_name,cash:Number(r.cash),bank:Number(r.bank),dollars:Number(r.cash),level:Number(r.level),xp:Number(r.xp)}:null};
 }
 async function userId(req,env){
   const m=/^Bearer\s+(.+)$/i.exec(req.headers.get("authorization")||"");
