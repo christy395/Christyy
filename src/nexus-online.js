@@ -31,6 +31,7 @@ const css = `
 .nexus-install-status{min-height:34px;margin-top:11px;color:#9facad;font-size:11px;line-height:1.5}
 .nexus-install-actions{display:grid;gap:8px;margin-top:14px}.nexus-install-actions button{width:100%}.nexus-pwa-hint{margin-top:12px;color:#788d91;font-size:10px;line-height:1.55}
 .nexus-pwa-button{display:none!important}.nexus-pwa-button.visible{display:block!important}
+.nexus-mobile-app-link{display:none;align-items:center;gap:11px;margin:0 0 18px;padding:11px 13px;border:1px solid #806d4e;border-radius:8px;background:linear-gradient(110deg,#27332f,#17252a);color:#f0e8d7;text-decoration:none}.nexus-mobile-app-link>span:first-child{display:grid;place-items:center;width:31px;height:31px;border-radius:7px;background:#c0a274;color:#1b211f;font-size:19px;font-weight:900}.nexus-mobile-app-link strong,.nexus-mobile-app-link small{display:block}.nexus-mobile-app-link strong{font-size:11px;letter-spacing:.07em}.nexus-mobile-app-link small{margin-top:3px;color:#aebbb4;font-size:10px}
 .nexus-hud{position:fixed;z-index:10010;top:12px;right:12px;width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid #4d8293;border-radius:15px;background:rgba(6,17,29,.9);backdrop-filter:blur(10px);color:#effaff;font:13px Inter,system-ui,sans-serif;box-shadow:0 10px 32px #0005}
 .nexus-hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexus-hud-brand{font-weight:900;letter-spacing:.08em}.nexus-hud-status{color:#63e4d2;font-size:11px}.nexus-hud-meta{color:#c2d2e0;margin:6px 0}.nexus-hud-actions{display:flex;gap:7px;flex-wrap:wrap}.nexus-hud button{padding:8px 10px;font-size:12px}
 .nexus-hud-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid #294356}.nexus-hud-panel.open{display:block}.nexus-hud select{width:100%;padding:9px;border-radius:9px;background:#07111e;color:#fff;border:1px solid #29445b}
@@ -55,7 +56,7 @@ const css = `
 .nexus-faction-review{padding:9px 0;border-bottom:1px solid #263943}
 .nexus-faction-review strong{display:block;color:#eaf0ed;font-size:12px}.nexus-faction-review p{margin:4px 0;color:#aab9bd;font-size:11px;line-height:1.4}
 .nexus-faction-review-actions{display:flex;gap:6px}.nexus-faction-review-actions button{padding:6px 9px;font-size:10px}.nexus-faction-review-actions button.reject{background:#34434a;color:#e3e9e7}
-@media(max-width:700px){.nexus-auth-layer{place-items:start center;padding:12px}.nexus-auth-card{grid-template-columns:1fr;min-height:0;border-radius:13px}.nexus-auth-story{padding:21px 21px 14px;border-right:0;border-bottom:1px solid #31434a}.nexus-auth-story-copy{margin:22px 0 13px}.nexus-auth-story h1{font-size:34px}.nexus-auth-story-copy>p{font-size:12px}.nexus-auth-details{margin-top:14px}.nexus-auth-story-foot{display:none}.nexus-auth-side{padding:23px 21px}.nexus-auth-side-head{margin-bottom:19px}.nexus-auth-side h2{font-size:24px}.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}}
+@media(max-width:700px){.nexus-mobile-app-link{display:flex}.nexus-auth-layer{place-items:start center;padding:12px}.nexus-auth-card{grid-template-columns:1fr;min-height:0;border-radius:13px}.nexus-auth-story{padding:21px 21px 14px;border-right:0;border-bottom:1px solid #31434a}.nexus-auth-story-copy{margin:22px 0 13px}.nexus-auth-story h1{font-size:34px}.nexus-auth-story-copy>p{font-size:12px}.nexus-auth-details{margin-top:14px}.nexus-auth-story-foot{display:none}.nexus-auth-side{padding:23px 21px}.nexus-auth-side-head{margin-bottom:19px}.nexus-auth-side h2{font-size:24px}.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}}
 @media(min-width:701px) and (max-height:650px){.nexus-auth-card{min-height:0}.nexus-auth-story,.nexus-auth-side{padding:24px 30px}.nexus-auth-story-copy{margin:24px 0}.nexus-auth-story h1{font-size:38px}}
 `;
 let stylesReady = false;
@@ -110,6 +111,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       </div>
       <div class="nexus-auth-side">
         <div class="nexus-auth-side-head"><strong>PLAYER ACCESS</strong><span id="nexus-auth-step">ACCOUNT</span></div>
+        <a class="nexus-mobile-app-link" href="https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk" aria-label="Download the NEXUS RP Android app"><span aria-hidden="true">↓</span><span><strong>DOWNLOAD ANDROID APP</strong><small>APK installer · Android 8.0 or later</small></span></a>
         <div id="nexus-auth-form">
           <h2>Welcome back.</h2>
           <p>Sign in to continue, or create an account to begin your character.</p>
