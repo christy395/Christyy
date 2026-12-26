@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         updateExecutor.execute {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL("https://nexus-rp.pages.dev/nexus-update.json").openConnection() as HttpURLConnection).apply {
+                val activeConnection = (URL("https://nexus-rp.pages.dev/nexus-update.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 6000
                     readTimeout = 6000
@@ -89,8 +89,9 @@ class MainActivity : Activity() {
                     setRequestProperty("Cache-Control", "no-cache")
                     setRequestProperty("User-Agent", "NEXUS-RP-Android")
                 }
-                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@execute
-                val metadata = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                connection = activeConnection
+                if (activeConnection.responseCode != HttpURLConnection.HTTP_OK) return@execute
+                val metadata = JSONObject(activeConnection.inputStream.bufferedReader().use { it.readText() })
                 val latestCode = metadata.optInt("versionCode", 0)
                 val latestName = metadata.optString("versionName", "")
                 val downloadUrl = metadata.optString("downloadUrl", "")
