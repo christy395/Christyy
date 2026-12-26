@@ -2,6 +2,7 @@ package com.nexusrp.mobile
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -26,6 +27,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.util.Log
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val background = Color.rgb(11, 21, 28)
@@ -43,6 +49,7 @@ class MainActivity : Activity() {
     private var currentHost: String? = null
     private var activeGameUrl: String? = null
     private var rendererRecoveryCount = 0
+    private val updateExecutor = Executors.newSingleThreadExecutor()
 
     private val preferences by lazy {
         getSharedPreferences("nexus-rp-mobile", MODE_PRIVATE)
@@ -54,6 +61,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = background
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildInterface()
+        checkForUpdates()
 
         val saved = preferences.getString("game_url", null)
             ?.takeIf { validateGameUrl(it) != null }
@@ -66,6 +74,52 @@ class MainActivity : Activity() {
             openGame(startUrl, save = saved == null)
         } else {
             showServerSetup()
+        }
+    }
+
+    private fun checkForUpdates() {
+        updateExecutor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL("https://nexus-rp.pages.dev/nexus-update.json").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Cache-Control", "no-cache")
+                    setRequestProperty("User-Agent", "NEXUS-RP-Android")
+                }
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) return@execute
+                val metadata = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val latestCode = metadata.optInt("versionCode", 0)
+                val latestName = metadata.optString("versionName", "")
+                val downloadUrl = metadata.optString("downloadUrl", "")
+                val downloadUri = runCatching { Uri.parse(downloadUrl) }.getOrNull()
+                if (latestCode <= BuildConfig.VERSION_CODE || latestName.isBlank() ||
+                    downloadUri?.scheme != "https" || downloadUri.host != "github.com"
+                ) return@execute
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    AlertDialog.Builder(this)
+                        .setTitle("NEXUS RP update available")
+                        .setMessage("Version $latestName is ready to download.\n\nDownload the new update to get the latest NEXUS RP improvements and fixes.")
+                        .setPositiveButton("Download update") { _, _ ->
+                            runCatching {
+                                startActivity(Intent(Intent.ACTION_VIEW, downloadUri))
+                            }.onFailure {
+                                Toast.makeText(this, "Could not open the update download.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        .setNegativeButton("Later", null)
+                        .setCancelable(true)
+                        .show()
+                }
+            } catch (error: Exception) {
+                Log.w("NEXUS-RP", "Update check unavailable", error)
+            } finally {
+                connection?.disconnect()
+            }
         }
     }
 
@@ -500,6 +554,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updateExecutor.shutdownNow()
         webView.stopLoading()
         webView.loadUrl("about:blank")
         webView.destroy()
