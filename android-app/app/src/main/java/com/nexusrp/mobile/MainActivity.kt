@@ -24,11 +24,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 private const val APP_ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val GAME_HOME_URL = "https://$APP_ASSET_DOMAIN/index.html"
+private const val UPDATE_CHECK_INTERVAL_MS = 60_000L
 
 class MainActivity : android.app.Activity() {
     private lateinit var gameView: WebView
     private lateinit var gameUpdater: GameAssetUpdater
     private val updateExecutor = Executors.newSingleThreadExecutor()
+    private val updateCheckRunning = AtomicBoolean(false)
+    @Volatile private var updatePromptShowing = false
+    private var lastUpdateCheckAt = 0L
 
     private fun errorResponse(status: Int, reason: String, message: String): WebResourceResponse =
         WebResourceResponse("text/plain", "utf-8", status, reason,
@@ -129,26 +133,43 @@ class MainActivity : android.app.Activity() {
 
         setContentView(gameView)
         gameView.loadUrl(GAME_HOME_URL)
+    }
+
+    override fun onResume() {
+        super.onResume()
         checkForGameUpdate()
     }
 
     private fun checkForGameUpdate() {
+        val now = System.currentTimeMillis()
+        if (now - lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS || updatePromptShowing ||
+            !updateCheckRunning.compareAndSet(false, true)) return
+        lastUpdateCheckAt = now
         updateExecutor.execute {
             try {
                 val update = gameUpdater.checkForUpdate() ?: return@execute
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    AlertDialog.Builder(this)
+                    if (isFinishing || isDestroyed || updatePromptShowing) return@runOnUiThread
+                    updatePromptShowing = true
+                    val prompt = AlertDialog.Builder(this)
                         .setTitle("NEXUS RP update available")
-                        .setMessage("Game update " + update.manifest.version + " is ready. " +
-                            update.changedAssets.size + " file(s), " + formatBytes(update.totalBytes) +
-                            ". Download it now without reinstalling the app?")
-                        .setPositiveButton("Download update") { _, _ -> downloadGameUpdate(update) }
-                        .setNegativeButton("Later", null)
-                        .show()
+                        .setMessage("A new game update is ready (" + update.manifest.version + "). " +
+                            update.changedAssets.size + " changed file(s), " + formatBytes(update.totalBytes) +
+                            ". Download the update now? You do not need to reinstall NEXUS RP.")
+                        .setPositiveButton("Download update") { _, _ ->
+                            updatePromptShowing = false
+                            downloadGameUpdate(update)
+                        }
+                        .setNegativeButton("Later") { _, _ -> updatePromptShowing = false }
+                        .setOnCancelListener { updatePromptShowing = false }
+                        .create()
+                    prompt.setOnDismissListener { updatePromptShowing = false }
+                    prompt.show()
                 }
             } catch (error: Exception) {
                 Log.w("NEXUS-RP-Updater", "Could not check for a game update.", error)
+            } finally {
+                updateCheckRunning.set(false)
             }
         }
     }
