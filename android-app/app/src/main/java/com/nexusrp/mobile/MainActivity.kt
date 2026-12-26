@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         updateExecutor.execute {
             var connection: HttpURLConnection? = null
             try {
-                val activeConnection = (URL("https://nexus-rp.pages.dev/nexus-update.json").openConnection() as HttpURLConnection).apply {
+                val activeConnection = (URL("https://github.com/christy395/Christyy/releases/download/android-latest/nexus-update.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 6000
                     readTimeout = 6000
