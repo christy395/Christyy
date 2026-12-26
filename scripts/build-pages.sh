@@ -16,7 +16,23 @@ cp -R "$ROOT/public/." "$WORK/worldhood/public/"
 node "$WORK/brand-nexus.mjs" "$WORK/worldhood"
 node "$ROOT/scripts/tune-android-client.mjs" "$WORK/worldhood/src/main.js"
 cd "$WORK/worldhood"
-npm ci
+
+# The upstream lockfile can lag behind security fixes. Keep the client on
+# patched, semver-compatible releases before installing the build dependencies.
+node --input-type=module <<'NODE'
+import { readFile, writeFile } from "node:fs/promises";
+const packagePath = "package.json";
+const manifest = JSON.parse(await readFile(packagePath, "utf8"));
+manifest.dependencies ??= {};
+manifest.devDependencies ??= {};
+manifest.dependencies["fast-xml-parser"] = "^5.12.2";
+manifest.devDependencies.vite = "^7.3.8";
+await writeFile(packagePath, JSON.stringify(manifest, null, 2) + "\n");
+NODE
+
+npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+npm ci --no-fund
+npm audit --audit-level=moderate
 npm run build
 node "$WORK/build-game-manifest.mjs" "$WORK/worldhood/dist"
 rm -rf "$ROOT/dist"
