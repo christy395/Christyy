@@ -39,9 +39,15 @@ The API address is configured in `src/nexus-online.js`. Update it only if the Wo
 
 ## Android APK
 
-The Android wrapper opens `https://nexus-rp.pages.dev` by default. A build can override this with the Gradle property or environment variable `NEXUS_GAME_URL`. GitHub Actions builds the debug APK and updates the `android-latest` prerelease.
+The Android app bundles the built game interface and Three.js engine under `android-app/app/src/main/assets/game`. GitHub Actions creates that bundle with:
 
-The APK is a client wrapper: it downloads 3D city files on first launch and needs an internet connection for accounts and multiplayer. This beta is not a production-signed Play Store build.
+```sh
+bash scripts/prepare-android-game.sh
+```
+
+The app serves those packaged files through AndroidX WebViewAssetLoader on a secure local origin. It does not open Chrome or request the hosted game webpage. City data, models, textures and fonts that are not packaged are fetched on demand from the configured `NEXUS_GAME_URL` asset origin (default: `https://nexus-rp.pages.dev`). The Android game-file installer is skipped because the engine files are already in the APK. Accounts, character data and realtime multiplayer still connect to the Worker and require internet.
+
+The in-app renderer uses Android WebView for the existing Three.js/WebGL client; it is not a pure native Kotlin renderer. This avoids duplicating the game engine while keeping the interface inside the app. The APK is a debug-signed testing build, not a Play Store release.
 
 ## Verification checklist
 
