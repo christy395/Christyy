@@ -17,6 +17,11 @@ on:
 permissions:
   contents: write
 
+# Only one Android build may publish to the stable release at a time.
+concurrency:
+  group: nexus-rp-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android-apk:
     runs-on: ubuntu-latest
@@ -139,4 +144,13 @@ jobs:
           else
             gh release create android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
           fi
-          gh release upload android-latest NEXUS-RP.apk nexus-update.json --clobber
+          # Remove the old placeholder APK from early beta builds.
+          gh release delete-asset android-latest app-debug.apk --yes 2>/dev/null || true
+
+          # Upload separately so each stable asset can be verified independently.
+          gh release upload android-latest NEXUS-RP.apk --clobber
+          gh release upload android-latest nexus-update.json --clobber
+
+          APK_SIZE="$(gh release view android-latest --json assets --jq '.assets[] | select(.name == "NEXUS-RP.apk") | .size')"
+          test "${APK_SIZE:-0}" -gt 100000000
+          gh release view android-latest --json assets --jq '.assets[] | select(.name == "nexus-update.json")' | grep -q nexus-update.json
