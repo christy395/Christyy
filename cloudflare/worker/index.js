@@ -16,15 +16,15 @@ const JOBS = [
 ];
 
 const FACTIONS = [
-  ["city-hall","City Hall","government","Shape city services, public projects and community decisions.","A clear character background and a short interview."],
-  ["metro-police","Metro Police Department","law-enforcement","Public-safety, traffic and incident roleplay across the city.","A clean roleplay record and department interview."],
-  ["federal-bureau","Federal Investigation Bureau","law-enforcement","High-level civic casework, interviews and inter-agency roleplay.","Police or civic experience is helpful; an interview is required."],
-  ["national-guard","National Guard","defense","Ceremonial, logistics, disaster-response and public-service roleplay.","A character history and unit interview."],
-  ["fire-rescue","Fire & Rescue Service","emergency","Emergency response, rescue scenes and public education roleplay.","Teamwork and a short service interview."],
-  ["medical-service","Emergency Medical Service","emergency","Medical response, patient transport and hospital roleplay.","A service interview and calm communication."],
-  ["city-transit","City Transit Authority","public-service","Keep buses, routes and everyday city transport moving.","A character background and route-service interview."],
-  ["nexus-news","Nexus News Network","media","Cover city events, interview residents and publish community stories.","A short sample story or an interview."],
-  ["independent-crews","Independent Crews","underworld","Fictional underground character groups focused on social stories, rivalries and reputation roleplay.","A character backstory and crew interview; keep all play fictional and within server rules."]
+  ["city-hall","City Hall","government","Shape city services, public projects and community decisions.","A clear character background and a short interview.",2],
+  ["metro-police","Metro Police Department","law-enforcement","Public-safety, traffic and incident roleplay across the city.","A clean roleplay record and department interview.",3],
+  ["federal-bureau","Federal Investigation Bureau","law-enforcement","High-level civic casework, interviews and inter-agency roleplay.","Police or civic experience is helpful; an interview is required.",7],
+  ["national-guard","National Guard","defense","Ceremonial, logistics, disaster-response and public-service roleplay.","A character history and unit interview.",4],
+  ["fire-rescue","Fire & Rescue Service","emergency","Emergency response, rescue scenes and public education roleplay.","Teamwork and a short service interview.",2],
+  ["medical-service","Emergency Medical Service","emergency","Medical response, patient transport and hospital roleplay.","A service interview and calm communication.",2],
+  ["city-transit","City Transit Authority","public-service","Keep buses, routes and everyday city transport moving.","A character background and route-service interview.",1],
+  ["nexus-news","Nexus News Network","media","Cover city events, interview residents and publish community stories.","A short sample story or an interview.",1],
+  ["independent-crews","Independent Crews","underworld","Fictional underground character groups focused on social stories, rivalries and reputation roleplay.","A character backstory and crew interview; keep all play fictional and within server rules.,3],
 ];
 
 const DDL = [
@@ -35,7 +35,7 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS nexus_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,amount INTEGER NOT NULL,reason TEXT NOT NULL,job_run_id TEXT UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS nexus_reward_claims(job_run_id TEXT PRIMARY KEY REFERENCES nexus_job_runs(id) ON DELETE CASCADE,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,cash INTEGER NOT NULL,xp INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TRIGGER IF NOT EXISTS nexus_reward_claim_apply AFTER INSERT ON nexus_reward_claims BEGIN UPDATE nexus_characters SET cash=cash+NEW.cash,xp=xp+NEW.xp,level=CAST((xp+NEW.xp)/500 AS INTEGER)+1 WHERE id=NEW.character_id; INSERT INTO nexus_ledger(character_id,amount,reason,job_run_id) VALUES(NEW.character_id,NEW.cash,'Civilian job payout',NEW.job_run_id); END`,
-  `CREATE TABLE IF NOT EXISTS nexus_factions(slug TEXT PRIMARY KEY,name TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,requirements TEXT NOT NULL,recruiting INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_factions(slug TEXT PRIMARY KEY,name TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,requirements TEXT NOT NULL,min_level INTEGER NOT NULL DEFAULT 1 CHECK(min_level>=1),recruiting INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS nexus_faction_applications(id TEXT PRIMARY KEY,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug),note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected')),submitted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT,reviewed_by TEXT REFERENCES nexus_users(id),UNIQUE(character_id,faction_slug))`,
   `CREATE INDEX IF NOT EXISTS nexus_faction_applications_pending ON nexus_faction_applications(status,submitted_at)`,
   `CREATE TABLE IF NOT EXISTS nexus_faction_memberships(character_id TEXT PRIMARY KEY REFERENCES nexus_characters(id) ON DELETE CASCADE,faction_slug TEXT NOT NULL REFERENCES nexus_factions(slug),rank_name TEXT NOT NULL DEFAULT 'Member',joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
@@ -47,8 +47,25 @@ let schemaInit;
 async function ensureSchema(env) {
   if (!schemaInit) schemaInit = (async () => {
     await env.DB.batch(DDL.map((sql) => env.DB.prepare(sql)));
+    const columns = await env.DB.prepare("PRAGMA table_info(nexus_factions)").all();
+    const hasMinLevel = (columns.results || []).some((column) => column.name === "min_level");
+    if (!hasMinLevel) {
+      let added = false;
+      try {
+        await env.DB.prepare("ALTER TABLE nexus_factions ADD COLUMN min_level INTEGER NOT NULL DEFAULT 1 CHECK(min_level>=1)").run();
+        added = true;
+      } catch (error) {
+        const refreshed = await env.DB.prepare("PRAGMA table_info(nexus_factions)").all();
+        if (!(refreshed.results || []).some((column) => column.name === "min_level")) throw error;
+      }
+      if (added) {
+        await env.DB.batch(FACTIONS.map((f) => env.DB.prepare(
+          "UPDATE nexus_factions SET min_level=? WHERE slug=?"
+        ).bind(f[5], f[0])));
+      }
+    }
     await env.DB.batch(FACTIONS.map((f) => env.DB.prepare(
-      "INSERT OR IGNORE INTO nexus_factions(slug,name,category,description,requirements) VALUES(?,?,?,?,?)"
+      "INSERT OR IGNORE INTO nexus_factions(slug,name,category,description,requirements,min_level) VALUES(?,?,?,?,?,?)"
     ).bind(...f)));
   })();
   try { await schemaInit; } catch (e) { schemaInit = null; throw e; }
@@ -252,10 +269,10 @@ async function api(req,env,url){
     if(!uid)return fail(401,"Please sign in again.");
     const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
     const [catalog,membership]=await Promise.all([
-      env.DB.prepare("SELECT f.slug,f.name,f.category,f.description,f.requirements,f.recruiting,a.status application_status FROM nexus_factions f LEFT JOIN nexus_faction_applications a ON a.faction_slug=f.slug AND a.character_id=? ORDER BY CASE f.category WHEN 'government' THEN 1 WHEN 'law-enforcement' THEN 2 WHEN 'defense' THEN 3 WHEN 'emergency' THEN 4 WHEN 'public-service' THEN 5 WHEN 'media' THEN 6 ELSE 7 END,f.name").bind(p.character.id).all(),
+      env.DB.prepare("SELECT f.slug,f.name,f.category,f.description,f.requirements,f.min_level,f.recruiting,a.status application_status FROM nexus_factions f LEFT JOIN nexus_faction_applications a ON a.faction_slug=f.slug AND a.character_id=? ORDER BY CASE f.category WHEN 'government' THEN 1 WHEN 'law-enforcement' THEN 2 WHEN 'defense' THEN 3 WHEN 'emergency' THEN 4 WHEN 'public-service' THEN 5 WHEN 'media' THEN 6 ELSE 7 END,f.name").bind(p.character.id).all(),
       env.DB.prepare("SELECT m.faction_slug slug,f.name,m.rank_name,m.joined_at FROM nexus_faction_memberships m JOIN nexus_factions f ON f.slug=m.faction_slug WHERE m.character_id=?").bind(p.character.id).first()
     ]);
-    return respond({factions:catalog.results||[],membership:membership||null});
+    return respond({factions:catalog.results||[],membership:membership||null,level:p.character.level});
   }
   const apply=/^\/api\/factions\/([a-z0-9-]{2,40})\/apply$/.exec(path);
   if(apply&&method==="POST"){
@@ -265,8 +282,9 @@ async function api(req,env,url){
     const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
     const member=await env.DB.prepare("SELECT faction_slug FROM nexus_faction_memberships WHERE character_id=?").bind(p.character.id).first();
     if(member)return fail(409,"Your character already belongs to an organization.");
-    const faction=await env.DB.prepare("SELECT slug FROM nexus_factions WHERE slug=? AND recruiting=1").bind(slug).first();
+    const faction=await env.DB.prepare("SELECT slug,min_level FROM nexus_factions WHERE slug=? AND recruiting=1").bind(slug).first();
     if(!faction)return fail(404,"That organization is not currently accepting applications.");
+    if(p.character.level<Number(faction.min_level||1))return fail(403,"You need Level "+Number(faction.min_level||1)+" to apply. Your current level is "+p.character.level+".");
     const id=crypto.randomUUID();
     const result=await env.DB.prepare("INSERT INTO nexus_faction_applications(id,character_id,faction_slug,note) VALUES(?,?,?,?) ON CONFLICT(character_id,faction_slug) DO UPDATE SET status='pending',note=excluded.note,submitted_at=CURRENT_TIMESTAMP,reviewed_at=NULL,reviewed_by=NULL WHERE nexus_faction_applications.status='rejected'").bind(id,p.character.id,slug,note).run();
     if(!result.meta?.changes)return fail(409,"An application for this organization is already waiting or has already been approved.");
@@ -275,7 +293,7 @@ async function api(req,env,url){
   if(path==="/api/admin/faction-applications"&&method==="GET"){
     if(!uid)return fail(401,"Please sign in again.");
     const p=await profile(env,uid);if(!p||!admin(p.user.username,env))return fail(403,"Staff access is required for this action.");
-    const r=await env.DB.prepare("SELECT a.id,a.note,a.submitted_at,c.name character_name,u.username,f.name faction_name,f.slug faction_slug FROM nexus_faction_applications a JOIN nexus_characters c ON c.id=a.character_id JOIN nexus_users u ON u.id=c.user_id JOIN nexus_factions f ON f.slug=a.faction_slug WHERE a.status='pending' ORDER BY a.submitted_at ASC LIMIT 100").all();
+    const r=await env.DB.prepare("SELECT a.id,a.note,a.submitted_at,c.name character_name,c.level character_level,f.min_level,u.username,f.name faction_name,f.slug faction_slug FROM nexus_faction_applications a JOIN nexus_characters c ON c.id=a.character_id JOIN nexus_users u ON u.id=c.user_id JOIN nexus_factions f ON f.slug=a.faction_slug WHERE a.status='pending' ORDER BY a.submitted_at ASC LIMIT 100").all();
     return respond({applications:r.results||[]});
   }
   const review=/^\/api\/admin\/faction-applications\/([0-9a-f-]{36})\/review$/i.exec(path);
@@ -284,10 +302,11 @@ async function api(req,env,url){
     const p=await profile(env,uid);if(!p||!admin(p.user.username,env))return fail(403,"Staff access is required for this action.");
     const b=await bodyJson(req),decision=String(b.decision||""),id=review[1];
     if(!["approve","reject"].includes(decision))return fail(400,"Choose approve or reject.");
-    const app=await env.DB.prepare("SELECT id,character_id,faction_slug,status FROM nexus_faction_applications WHERE id=?").bind(id).first();
+    const app=await env.DB.prepare("SELECT a.id,a.character_id,a.faction_slug,a.status,c.level character_level,f.min_level FROM nexus_faction_applications a JOIN nexus_characters c ON c.id=a.character_id JOIN nexus_factions f ON f.slug=a.faction_slug WHERE a.id=?").bind(id).first();
     if(!app)return fail(404,"Application not found.");
     if(app.status!=="pending")return fail(409,"This application has already been reviewed.");
     if(decision==="approve"){
+      if(Number(app.character_level)<Number(app.min_level))return fail(409,"Approval blocked. This character must reach Level "+Number(app.min_level)+" first.");
       await env.DB.batch([
         env.DB.prepare("INSERT OR IGNORE INTO nexus_faction_memberships(character_id,faction_slug,rank_name) VALUES(?,?,'Member')").bind(app.character_id,app.faction_slug),
         env.DB.prepare("UPDATE nexus_faction_applications SET status='approved',reviewed_at=CURRENT_TIMESTAMP,reviewed_by=? WHERE id=? AND status='pending' AND EXISTS(SELECT 1 FROM nexus_faction_memberships WHERE character_id=? AND faction_slug=?)").bind(uid,id,app.character_id,app.faction_slug)
