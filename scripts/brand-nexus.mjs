@@ -117,6 +117,102 @@ const css = `
 @media (max-width: 700px) {
   .brand-light { font-size: 8px; letter-spacing: .16em; }
 }
+` + `
+/* NEXUS RP mobile touch controls: compact, high-contrast surfaces with no backdrop blur. */
+@media(pointer:coarse){
+ body.mobile-controls-ready .topbar .wordmark{
+  background:rgba(13,17,35,.94)!important;color:#f6f3ff!important;
+  border:1px solid rgba(177,158,255,.32)!important;border-radius:11px!important;
+  box-shadow:0 5px 15px rgba(0,0,0,.22)!important;
+ }
+ body.mobile-controls-ready .topbar .wordmark .brand-name{color:#fff!important}
+ body.mobile-controls-ready .topbar .wordmark .brand-light{color:#b8a7ff!important}
+ body.mobile-controls-ready.driving #touch-aux #touch-menu{
+  background:rgba(17,21,43,.96)!important;color:#f7f3ff!important;
+  border:1px solid rgba(177,158,255,.42)!important;border-radius:12px!important;
+  box-shadow:0 5px 15px rgba(0,0,0,.25)!important;
+ }
+ body.mobile-controls-ready #touch-controls :is(button,.mobile-steer){
+  color:#f4f0ff!important;background:rgba(18,23,48,.94)!important;
+  border:1px solid rgba(180,162,255,.38)!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.28)!important;
+ }
+ body.mobile-controls-ready #touch-controls .mobile-steer{
+  border-radius:19px!important;background:rgba(17,22,45,.86)!important;
+ }
+ body.mobile-controls-ready #touch-controls .mobile-steer-track{background:rgba(190,175,255,.28)!important}
+ body.mobile-controls-ready #touch-controls .mobile-steer-thumb{
+  background:linear-gradient(145deg,#8b72f3,#5944b8)!important;
+  border:1px solid rgba(220,210,255,.62)!important;
+  box-shadow:0 3px 10px rgba(0,0,0,.35)!important;
+ }
+ body.mobile-controls-ready #touch-controls .mobile-steer-thumb i{background:#f7f3ff!important}
+ body.mobile-controls-ready #touch-controls .mobile-steer-label{color:#d9d1ff!important}
+ body.mobile-controls-ready #touch-controls .mobile-steer-arrow{color:#c0b4fa!important}
+ body.mobile-controls-ready #touch-controls .mobile-pedal{
+  border-radius:16px!important;background:rgba(19,24,50,.96)!important;
+  color:#f5f1ff!important;border:1px solid rgba(176,158,255,.44)!important;
+  font-weight:800!important;
+ }
+ body.mobile-controls-ready #touch-controls .mobile-go{
+  background:linear-gradient(145deg,#8268ed,#5c45c0)!important;
+  color:#fff!important;border-color:rgba(213,199,255,.72)!important;
+ }
+ body.mobile-controls-ready #touch-controls button:is(:active,.pressed){
+  background:#7860df!important;color:#fff!important;border-color:#c2b3ff!important;
+ }
+ body.mobile-controls-ready #app .dashboard .speedometer{
+  background:rgba(17,22,45,.94)!important;color:#fff!important;
+  border:1px solid rgba(177,158,255,.38)!important;border-radius:11px!important;
+  box-shadow:0 4px 13px rgba(0,0,0,.25)!important;
+ }
+ body.mobile-controls-ready #app #speed{color:#fff!important}
+ body.mobile-controls-ready #app .speed-unit{color:#b9b1dd!important}
+ body.mobile-controls-ready #mobile-menu{
+  background:#11162d!important;color:#f4f1ff!important;
+  border-color:rgba(177,158,255,.34)!important;
+  box-shadow:0 -12px 36px rgba(0,0,0,.45)!important;
+ }
+ body.mobile-controls-ready #mobile-menu::backdrop{
+  background:rgba(4,7,18,.72)!important;backdrop-filter:none!important;
+ }
+ body.mobile-controls-ready .mobile-menu-head h2{color:#fff!important}
+ body.mobile-controls-ready .mobile-menu-status,
+ body.mobile-controls-ready #mobile-steering-note{color:#a8a6c8!important}
+ body.mobile-controls-ready .mobile-menu-actions button{
+  background:#1c2241!important;color:#f4f1ff!important;
+  border:1px solid rgba(177,158,255,.22)!important;border-radius:10px!important;
+ }
+ body.mobile-controls-ready .mobile-menu-actions small{color:#a6a4c6!important}
+ body.mobile-controls-ready .mobile-menu-close{
+  border-color:rgba(177,158,255,.28)!important;background:#202645!important;color:#fff!important;
+ }
+ body.mobile-controls-ready .mobile-steering-options legend{color:#d9d1fb!important}
+ body.mobile-controls-ready .mobile-steering-options button{
+  background:#1c2241!important;color:#d9d6ef!important;
+  border-color:rgba(177,158,255,.24)!important;border-radius:8px!important;
+ }
+ body.mobile-controls-ready .mobile-steering-options button[aria-pressed=true]{
+  background:#735bd7!important;color:#fff!important;border-color:#ae9aff!important;
+ }
+ body.mobile-controls-ready .mobile-menu-secondary button{color:#bcb4e9!important}
+ body.mobile-controls-ready .mobile-menu-resume{
+  background:linear-gradient(120deg,#8066ef,#6048c6)!important;
+  color:#fff!important;border-radius:10px!important;
+ }
+}
+/* Keep the profile/menu chip clear of the top-right touch-menu and the driving pedals. */
+@media(max-width:760px){
+ .nexus-hud{
+  top:calc(max(8px,env(safe-area-inset-top)) + 54px)!important;
+  left:max(8px,env(safe-area-inset-left))!important;
+  right:auto!important;
+  width:min(235px,calc(100vw - 16px))!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .nexus-hud,.nexus-hud button,.nexus-auth-card button{transition:none!important}
+}
 `;
 write('src/nexus-brand.css', css.trimStart());
 
