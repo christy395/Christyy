@@ -62,7 +62,7 @@ replaceExactly(
 );
 replaceExactly(
   "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;",
-  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<42)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;return;}\n if(nexusMobileMode&&!fixedCall&&now-nexusMobileFrameTimestamp<33)return;\n nexusMobileFrameTimestamp=now;frameNow=now;",
   "mobile idle and 30 FPS frame gate"
 );
 
