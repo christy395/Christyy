@@ -214,6 +214,50 @@ const css = `
  .nexus-hud,.nexus-hud button,.nexus-auth-card button{transition:none!important}
 }
 `;
-write('src/nexus-brand.css', css.trimStart());
+const bootUiCss = `
+/* Matching NEXUS RP startup panel. The game canvas remains visible behind it. */
+#intro.boot-screen{
+ --display:Inter,ui-sans-serif,system-ui,sans-serif;
+ --ui:Inter,ui-sans-serif,system-ui,sans-serif;
+ --muted:#aaa6c8;--soft:rgba(177,158,255,.12);
+ background:rgba(15,19,40,.96)!important;color:#f4f1ff!important;
+ border:1px solid rgba(177,158,255,.32)!important;border-radius:16px!important;
+ box-shadow:0 18px 48px rgba(0,0,0,.38)!important;
+}
+#intro.boot-screen .boot-brand{
+ font:900 23px/1 Inter,ui-sans-serif,system-ui,sans-serif!important;
+ letter-spacing:.08em!important;color:#fff!important;
+}
+#intro.boot-screen .boot-brand .brand-icon{
+ background:linear-gradient(145deg,#8066ef,#5943b9)!important;
+ border-radius:10px!important;
+}
+#intro.boot-screen .boot-tagline{
+ font:850 clamp(25px,4vw,34px)/1.08 Inter,ui-sans-serif,system-ui,sans-serif!important;
+ letter-spacing:-.045em!important;color:#f7f4ff!important;
+}
+#intro.boot-screen .boot-era{color:#aaa6c8!important}
+#intro.boot-screen #boot-title{color:#fff!important;font:800 19px/1.3 Inter,ui-sans-serif,system-ui,sans-serif!important}
+#intro.boot-screen .boot-place-label{color:#b7a9ee!important}
+#intro.boot-screen .start-picker{background:#1c2241!important;border:1px solid rgba(177,158,255,.25)!important;border-radius:9px!important}
+#intro.boot-screen .start-arrow{color:#e8e2ff!important}
+#intro.boot-screen .start-arrow:active{background:rgba(177,158,255,.2)!important}
+#intro .boot-progress-heading{color:#b5b2d0!important}
+#intro .load-progress{background:#34395b!important;border-radius:8px!important}
+#intro #load-fill{background:linear-gradient(90deg,#7055dc,#b39fff)!important;border-radius:8px!important}
+#intro .primary-btn{background:linear-gradient(120deg,#8066ef,#6048c6)!important;color:#fff!important;border:1px solid rgba(216,205,255,.45)!important;border-radius:10px!important;font:800 14px Inter,ui-sans-serif,system-ui,sans-serif!important}
+#intro .primary-btn:hover{background:linear-gradient(120deg,#927bf7,#735ce0)!important}
+#intro .boot-enter,#intro .boot-help summary,#intro .boot-controls,#intro .boot-touch{color:#aaa6c8!important}
+#intro .boot-help summary{color:#e4e0f6!important}
+#intro .boot-footer{border-color:rgba(177,158,255,.2)!important;color:#aaa6c8!important}
+#intro .boot-footer a{color:#e1dcfa!important}
+#intro kbd{background:#252b4a!important;color:#f4f1ff!important;border-color:#464a6d!important}
+@media(max-width:700px){
+ #intro.boot-screen{background:rgba(15,19,40,.97)!important;border-radius:15px!important}
+ #intro.boot-screen .boot-brand{font-size:20px!important}
+ #intro.boot-screen .boot-tagline{font-size:27px!important;line-height:1.08!important}
+}
+`;
+write('src/nexus-brand.css', css.trimStart() + "\n" + bootUiCss);
 
 console.log('NEXUS RP branding applied to', root);
