@@ -15,7 +15,7 @@ function replaceExactly(before, after, label) {
 // skip the expensive post pipeline for mobile clients to reduce GPU/CPU load.
 replaceExactly(
   "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
-  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?42:18,relax:nexusMobileMode?36:13});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?34:18,relax:nexusMobileMode?30:13});",
   "mobile adaptive resolution"
 );
 replaceExactly(
@@ -37,7 +37,24 @@ replaceExactly(
 
 // Keep Android responsive on the account screen: the city simulation and
 // renderer do no per-frame work until the player has successfully entered.
-// Once driving, cap mobile rendering at about 24 FPS to reduce sustained GPU load.
+// Once driving, cap mobile rendering at about 30 FPS while keeping touch input responsive.
+// A tap on Start during the final city-loading phase should be queued, not silently ignored.
+replaceExactly(
+  "let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false;",
+  "let data,world,car,startPoint,roofIndex,surfaceIndex,aerialIndex,ready=false,started=false,paused=false,mapOpen=false,startRequested=false;",
+  "mobile queued start state"
+);
+replaceExactly(
+  "function start(){if(!ready)return;if(previewing){startAfterPreview=true;return;}",
+  "function start(){if(!ready){startRequested=true;toast('City is still loading…');return;}if(previewing){startAfterPreview=true;return;}",
+  "mobile queued start action"
+);
+replaceExactly(
+  "ready=true;carGroup.visible=true;marker.visible=true;loadingScreen.ready(startPoint.name);",
+  "ready=true;carGroup.visible=true;marker.visible=true;loadingScreen.ready(startPoint.name);if(startRequested){startRequested=false;start();}",
+  "mobile resume queued start"
+);
+
 replaceExactly(
   "function frame(now){",
   "let nexusMobileFrameTimestamp=0;\nfunction frame(now){",
