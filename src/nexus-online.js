@@ -87,7 +87,10 @@ let stylesReady = false;
 function addStyles() {
   if (stylesReady) return;
   const style = document.createElement("style");
-  style.textContent = css;
+  style.textContent = css + (EMBEDDED_ANDROID ? `
+.nexus-auth-card{box-shadow:none}
+.nexus-hud{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+` : "");
   document.head.append(style);
   stylesReady = true;
 }
@@ -140,7 +143,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
           <h2>Welcome back.</h2>
           <p>Sign in to continue, or create an account to begin your character.</p>
           <label for="nexus-user">Username</label><input id="nexus-user" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="3–20 letters, numbers or _">
-          <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" minlength="12" placeholder="At least 12 characters">
+          <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" minlength="12" placeholder="12–72 characters">
           <div class="nexus-auth-actions"><button id="nexus-login" type="button">Sign in</button><button id="nexus-register" class="secondary" type="button">Create account</button></div>
           <div class="nexus-auth-note">Your account saves your character and progress on the NEXUS RP server. Use a unique password and never share it.</div>
         </div>
@@ -263,9 +266,18 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   async function api(path, options = {}) {
     const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
     if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(API_BASE + path, { ...options, headers });
+    let response;
+    try {
+      response = await fetch(API_BASE + path, { ...options, headers });
+    } catch {
+      throw new Error("Could not reach the NEXUS RP server. Check your internet connection and try again.");
+    }
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || "Request failed.");
+    if (!response.ok) {
+      if (body.error) throw new Error(body.error);
+      if (response.status >= 500) throw new Error("The NEXUS RP account service is temporarily unavailable. Please try again.");
+      throw new Error("The request failed (" + response.status + "). Please try again.");
+    }
     return body;
   }
   function chatLine(name, message) {
@@ -775,20 +787,46 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     }
     await showGameInstaller("game");
   }
+  let authInFlight = false;
   async function signIn(action) {
+    if (authInFlight) return;
     const username = el("nexus-user").value.trim();
     const password = el("nexus-pass").value;
     showError("");
-    if (action === "register") {
-      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) { showError("Username must be 3–20 letters, numbers, or underscores."); return; }
-      if (password.length < 12 || password.length > 72) { showError("For a new account, your password must be 12–72 characters."); el("nexus-pass").focus(); return; }
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+      showError("Username must be 3–20 letters, numbers, or underscores.");
+      el("nexus-user").focus();
+      return;
     }
+    if (action === "register" && (password.length < 12 || password.length > 72)) {
+      showError("For a new account, use a password with 12–72 characters.");
+      el("nexus-pass").focus();
+      return;
+    }
+    const loginButton = el("nexus-login");
+    const registerButton = el("nexus-register");
+    const activeButton = action === "register" ? registerButton : loginButton;
+    const originalLabel = activeButton.textContent;
+    authInFlight = true;
+    loginButton.disabled = true;
+    registerButton.disabled = true;
+    activeButton.textContent = action === "register" ? "Creating…" : "Signing in…";
     try {
       const result = await api("/auth/" + action, { method: "POST", body: JSON.stringify({ username, password }) });
+      if (!result.token) throw new Error("The account service did not return a login token. Please try again.");
       token = result.token;
       localStorage.setItem(TOKEN_KEY, token);
       await finishSignIn();
-    } catch (error) { showError(error.message); }
+    } catch (error) {
+      token = "";
+      localStorage.removeItem(TOKEN_KEY);
+      showError(error.message || "Could not complete account access. Please try again.");
+    } finally {
+      authInFlight = false;
+      loginButton.disabled = false;
+      registerButton.disabled = false;
+      activeButton.textContent = originalLabel;
+    }
   }
 
   el("nexus-login").addEventListener("click", () => signIn("login"));
