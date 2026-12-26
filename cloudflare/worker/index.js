@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const TTL = 604800;
-const PBKDF2_ROUNDS = 100000;\nconst PBKDF2_MAX_ROUNDS = 100000;
+const PBKDF2_ROUNDS = 100000;
 const MAX_BODY = 24576;
 
 const JOBS = [
@@ -96,31 +96,23 @@ async function verifyToken(token, env) {
     return ok ? {userId:String(body.sub)} : null;
   } catch { return null; }
 }
-async function pepperPassword(value, env) {
-  const pepper = String(env.PASSWORD_PEPPER || "");
-  if (pepper.length < 32) throw new Error("PASSWORD_PEPPER Worker secret is not configured.");
-  const pepperKey = await crypto.subtle.importKey(
-    "raw", enc.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
-  );
-  return new Uint8Array(await crypto.subtle.sign("HMAC", pepperKey, enc.encode(value)));
-}
-async function hashPassword(value, env) {
+// Cloudflare Workers currently caps PBKDF2 at 100,000 iterations. This is a beta
+// compatibility setting, not a claim that this work factor meets every production baseline.
+async function hashPassword(value) {
   const salt = new Uint8Array(16);
   crypto.getRandomValues(salt);
-  const peppered = await pepperPassword(value, env);
-  const key = await crypto.subtle.importKey("raw", peppered, "PBKDF2", false, ["deriveBits"]);
+  const key = await crypto.subtle.importKey("raw", enc.encode(value), "PBKDF2", false, ["deriveBits"]);
   const hash = await crypto.subtle.deriveBits(
     { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ROUNDS }, key, 256
   );
   return "pbkdf2$" + PBKDF2_ROUNDS + "$" + b64(salt) + "$" + b64(hash);
 }
-async function checkPassword(value, saved, env) {
+async function checkPassword(value, saved) {
   try {
     const [method, rounds, salt, hash] = String(saved).split("$");
     const iterations = Number(rounds);
-    if (method !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100000 || iterations > PBKDF2_MAX_ROUNDS) return false;
-    const peppered = await pepperPassword(value, env);
-    const key = await crypto.subtle.importKey("raw", peppered, "PBKDF2", false, ["deriveBits"]);
+    if (method !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100000 || iterations > PBKDF2_ROUNDS) return false;
+    const key = await crypto.subtle.importKey("raw", enc.encode(value), "PBKDF2", false, ["deriveBits"]);
     const result = new Uint8Array(await crypto.subtle.deriveBits(
       { name: "PBKDF2", hash: "SHA-256", salt: unb64(salt), iterations }, key, 256
     ));
@@ -190,9 +182,9 @@ async function api(req,env,url){
   if(path==="/api/auth/register"&&method==="POST"){
     const b=await bodyJson(req),name=String(b.username||"").trim(),pass=String(b.password||"");
     if(!validUser(name))return fail(400,"Username must be 3–20 letters, numbers, or underscores.");
-    if(pass.length<10||pass.length>72)return fail(400,"Password must be 10–72 characters.");
+    if(pass.length<12||pass.length>72)return fail(400,"Password must be 12–72 characters.");
     if(!await rateLimit(req,env,name.toLowerCase()))return fail(429,"Too many attempts. Try again later.");
-    const id=crypto.randomUUID(),hash=await hashPassword(pass,env);
+    const id=crypto.randomUUID(),hash=await hashPassword(pass);
     try{await env.DB.prepare("INSERT INTO nexus_users(id,username,username_key,password_hash) VALUES(?,?,?,?)").bind(id,name,name.toLowerCase(),hash).run();}
     catch{return fail(409,"That username is already taken.");}
     return respond({token:await signToken(id,env)},201);
@@ -202,7 +194,7 @@ async function api(req,env,url){
     if(!name||pass.length>72)return fail(400,"Enter your username and password.");
     if(!await rateLimit(req,env,name))return fail(429,"Too many attempts. Try again later.");
     const r=await env.DB.prepare("SELECT id,password_hash FROM nexus_users WHERE username_key=?").bind(name).first();
-    if(!r||!await checkPassword(pass,r.password_hash,env))return fail(401,"Username or password is incorrect.");
+    if(!r||!await checkPassword(pass,r.password_hash))return fail(401,"Username or password is incorrect.");
     return respond({token:await signToken(r.id,env)});
   }
   const uid=await userId(req,env);
