@@ -1,0 +1,22 @@
+name: Validate NEXUS RP managed backend
+on:
+  push:
+    branches: [cloudflare-managed-backend]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Worker syntax
+        run: node --check cloudflare/worker/index.js
+      - name: Check existing game rules
+        run: node --test server/rules.test.js
+      - name: Check Pages build script syntax
+        run: bash -n scripts/build-pages.sh

@@ -1,95 +1,63 @@
-# NEXUS RP online deployment
+# NEXUS RP managed deployment
 
-## Services
+## Architecture
 
-The deployment has three containers:
+- Cloudflare Pages: static 3D game and PWA assets.
+- Cloudflare Worker `nexus-rp-api`: HTTPS API and WebSocket entry point.
+- Cloudflare D1 database `nexus-rp-db`: persistent player and roleplay records.
+- Cloudflare Durable Object class `CityRoom`: realtime city session coordination.
 
-- `web`: NEXUS RP browser game, served by Nginx on port 8080.
-- `api`: account, character, wallet, civilian shift, leaderboard and WebSocket service.
-- `db`: PostgreSQL database with a persistent Docker volume.
+The API and WebSocket service do not require a dedicated VPS. The frontend is static content; player devices render the 3D city locally.
 
-Only the web container publishes a host port. Nginx proxies `/api/` and `/realtime` to the internal API service. PostgreSQL is not published to the internet.
+## Cloudflare resources
 
-## 1. Build images with GitHub Actions
+Create separate resources in the Cloudflare account:
 
-The workflow `Build and publish NEXUS RP` checks the server rule tests and builds both images:
+- Pages project: `nexus-rp`, from GitHub repository `christy395/Christyy`, production branch `main`.
+- Worker: `nexus-rp-api`.
+- D1 database: `nexus-rp-db`, with primary location hint APAC.
+- Worker bindings:
+  - `DB` → `nexus-rp-db` D1 database.
+  - `CITY_ROOMS` → the Worker-owned `CityRoom` Durable Object namespace.
+- Worker variables:
+  - `MAX_ONLINE_PLAYERS=200` (configurable connection cap, not a capacity guarantee).
+  - `ADMIN_USERNAMES=` (set this to the exact owner/staff account username before staff review tools are needed).
 
-- `ghcr.io/christy395/christyy:latest`
-- `ghcr.io/christy395/christyy-api:latest`
+The Worker initializes the D1 schema on first request. It creates its JWT signing secret in D1 and never returns it to clients. Passwords are hashed using PBKDF2-SHA-256. The browser receives a seven-day bearer token.
 
-Open the repository's Actions page and confirm the newest run is green. In GitHub Packages, set both container packages to Public if the VPS will pull them without registry credentials. Otherwise configure Docker login on the host.
+## Build the static game
 
-## 2. Create the deployment folder
-
-On the Linux host:
-
-```sh
-mkdir -p /opt/nexus-rp
-cd /opt/nexus-rp
-curl -L https://raw.githubusercontent.com/christy395/Christyy/main/docker-compose.server.yml -o docker-compose.yml
-```
-
-Create the environment file:
+The Pages build command is:
 
 ```sh
-cat > .env <<'EOF'
-POSTGRES_PASSWORD=REPLACE_WITH_A_LONG_RANDOM_PASSWORD
-JWT_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS_LONG
-MAX_ONLINE_PLAYERS=200
-ADMIN_USERNAMES=YOUR_OWNER_USERNAME
-EOF
+bash scripts/build-pages.sh
 ```
 
-Generate secrets on the host with `openssl rand -hex 32`, then replace both placeholder values. Set `ADMIN_USERNAMES` to the exact username of the owner/staff account (comma-separated for multiple staff). Create that account in the game before enabling the allowlist, then restart the API container. Admin access is enforced by the server; hiding the staff panel in the browser is not the security boundary. Keep `.env` private and never commit it to GitHub.
+The command checks out the pinned Worldhood revision, applies NEXUS RP branding and the online client, builds the static city, and generates `game-assets.json` with byte sizes and SHA-256 checksums. Pages publishes the root `dist` directory.
 
-## 3. Start the stack
-
-```sh
-docker compose pull
-docker compose up -d
-docker compose ps
-docker compose logs --tail=100 api web db
-```
-
-The web client listens on:
-
-```
-http://YOUR_SERVER_IP:8080
-```
-
-Put HTTPS in front of port 8080 using your preferred reverse proxy or hosting platform. Do not publish the PostgreSQL port or API port directly.
-
-## 4. Verify the API
-
-After HTTPS is configured, open `https://YOUR_GAME_DOMAIN/api/health`. A healthy response contains `ok: true` and the current online count.
-
-Open the HTTPS game URL on Android Chrome or a desktop browser. Create an account, create a character, then use the first-run installer to download the Helsinki game package. The download progress is calculated from the generated `game-assets.json` list; successful files are kept in Cache Storage so a retry only downloads missing or changed files. Use the browser's Install app / Add to Home screen command (or the in-game install prompt where available) to add the NEXUS RP PWA. The web app still needs an internet connection for sign-in and online multiplayer.
-
-## 5. Update
-
-After a successful new Actions run:
-
-```sh
-docker compose pull
-docker compose up -d
-```
-
-## Capacity and current feature limits
-
-The default connection cap is 200, but it is only a limit enforced by the server. It does not demonstrate that the deployment can handle 200 players smoothly. The API snapshots nearby players at 10 updates per second and limits remote visibility to 600 metres; this still needs real load testing on the chosen host.
-
-The current civilian shift payout is time-gated and server-recorded, but route completion is not validated yet. The organization register supports applications, one active membership per character and staff approval/rejection. Faction-specific uniforms, duty tools, rank progression, missions and full moderation are still future work. Housing, owned vehicle persistence, inventory, voice and native Android app packaging are also not part of this milestone.
-
-
-## First-run game download and PWA install
-
-The web image generates `game-assets.json` after the Worldhood build. It contains each default Helsinki runtime file's URL, byte size and SHA-256 checksum. The onboarding installer downloads the built UI, map data, building tiles, models, materials and fonts into Cache Storage. It reports the actual bytes and retains successful files when a download is interrupted. New or changed files are fetched on the next setup check. The service worker serves cached game assets first and leaves `/api/` and `/realtime` online requests uncached. HTTPS is required for service workers and home-screen installation. This package is a Progressive Web App, not a signed native APK.
-
+The API address is configured in `src/nexus-online.js`. Update it only if the Worker URL changes.
 
 ## Android APK
 
-The Android wrapper lives in `android-app/`. The workflow `Build NEXUS RP Android APK` compiles a debug-signed APK and uploads it as the `nexus-rp-android-apk` artifact for 30 days. Open the repository's Actions page, select the successful Android build, and download that artifact.
+The Android wrapper opens `https://nexus-rp.pages.dev` by default. A build can override this with the Gradle property or environment variable `NEXUS_GAME_URL`. GitHub Actions builds the debug APK and updates the `android-latest` prerelease.
 
-The app is a native Android WebView shell. It requires the public NEXUS RP game website to be deployed over HTTPS; the APK does not contain the game server. On first launch it asks for the HTTPS game-server origin and saves it on the device. To preconfigure the URL in future APK builds, create the repository Actions variable `NEXUS_GAME_URL` with the game's HTTPS origin (for example, `https://game.your-domain.com`, not a path). Without that variable, the app will ask the player for the URL once.
+The APK is a client wrapper: it downloads 3D city files on first launch and needs an internet connection for accounts and multiplayer. This beta is not a production-signed Play Store build.
 
-After connecting, the existing NEXUS RP account screen and first-run game installer appear inside the app. The map and game assets are fetched over the internet and stored by the web client. An internet connection is still required for login, multiplayer, chat and other online services. The current workflow produces a debug-signed beta APK for testing, not a Play Store release; a production release needs a managed signing key and end-to-end testing on real Android devices.
+## Verification checklist
+
+1. Open `https://nexus-rp-api.christygijo82.workers.dev/api/health`; confirm `ok: true`.
+2. Open the Pages game URL over HTTPS and create a test account.
+3. Create a character and confirm its profile is returned.
+4. Join from a second test account/device; confirm both players appear in nearby snapshots.
+5. Send city chat from both clients and verify delivery.
+6. Start a civilian shift, confirm early completion is rejected, then verify payout after the minimum duration.
+7. Submit a faction application and test staff review after `ADMIN_USERNAMES` is configured.
+8. Reconnect after a brief disconnect.
+9. Test on actual Android devices and run controlled concurrent-user/load tests before increasing the cap.
+
+## Migration notes
+
+- `server/server.js`, `docker-compose.server.yml` and the legacy Docker workflow are retained for rollback/reference; they are not part of this managed deployment.
+- The D1 database is new and does not automatically copy records from a previous PostgreSQL deployment. If a previous live server contains accounts or progress, export and migrate the data before switching players. Existing bcrypt password hashes are not compatible with the new PBKDF2 hash format; a controlled password reset or re-enrolment would be required.
+- Never commit API tokens, database credentials or private keys.
+- Do not treat the connection cap as a performance result. Test with real client traffic and monitor Worker/Durable Object latency and usage.

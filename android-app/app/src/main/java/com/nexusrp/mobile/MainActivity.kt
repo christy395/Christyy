@@ -191,14 +191,14 @@ class MainActivity : Activity() {
             setPadding(0, dp(13), 0, dp(10))
         })
         column.addView(TextView(this).apply {
-            text = "Enter the HTTPS address of the NEXUS RP game server. The game, account screen and city files will load from that server."
+            text = "Enter the HTTPS address of the NEXUS RP game. The game, account screen and city files will load from that server."
             textSize = 14f
             setTextColor(muted)
             setLineSpacing(dp(4).toFloat(), 1f)
         })
 
         column.addView(TextView(this).apply {
-            text = "GAME SERVER ADDRESS"
+            text = "GAME WEBSITE ADDRESS"
             textSize = 10f
             letterSpacing = 0.1f
             setTextColor(mainText)
@@ -402,7 +402,7 @@ class MainActivity : Activity() {
             showServerSetup()
             Toast.makeText(
                 this,
-                "Enter a valid HTTPS game server address.",
+                "Enter a valid HTTPS game address.",
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -424,7 +424,7 @@ class MainActivity : Activity() {
         webView.visibility = View.GONE
         setupPanel.visibility = View.VISIBLE
         reloadButton.visibility = View.GONE
-        statusText.text = "Set your game server"
+        statusText.text = "Set your game address"
         val saved = preferences.getString("game_url", null)
         if (saved != null) addressInput.setText(saved)
         addressInput.clearFocus()

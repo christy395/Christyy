@@ -17,34 +17,28 @@ jobs:
   android-apk:
     runs-on: ubuntu-latest
     env:
-      NEXUS_GAME_URL: ${{ vars.NEXUS_GAME_URL }}
+      NEXUS_GAME_URL: ${{ vars.NEXUS_GAME_URL || 'https://nexus-rp.pages.dev' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
-
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-
       - name: Install Android API 35 and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
-
       - name: Build installable debug APK
         working-directory: android-app
         run: gradle :app:assembleDebug --no-daemon --stacktrace -PNEXUS_GAME_URL="${NEXUS_GAME_URL}"
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -52,19 +46,17 @@ jobs:
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
       - name: Prepare named APK release asset
         run: cp android-app/app/build/outputs/apk/debug/app-debug.apk NEXUS-RP.apk
-
       - name: Publish stable Android APK download
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
           name: NEXUS RP Android Beta
           body: |
-            Debug-signed NEXUS RP Android beta.
-            Requires Android 8.0 or later. The app connects to the hosted NEXUS RP game server and downloads game assets on first launch.
-            This is a testing build, not a Play Store release.
+            Debug-signed NEXUS RP Android beta, version 0.2.0.
+            Uses the Cloudflare-managed NEXUS RP game client and realtime backend.
+            Requires Android 8.0 or later and an internet connection. This is a testing build, not a Play Store release.
           prerelease: true
           files: NEXUS-RP.apk
           overwrite_files: true

@@ -5,7 +5,7 @@ import { createVehicle, animateVehicle } from "./vehicles.js";
 import { groundAt } from "./terrain.js";
 
 const TOKEN_KEY = "nexus-rp-access-token";
-const API_BASE = "/api";
+const API_ORIGIN = globalThis.NEXUS_API_ORIGIN || "https://nexus-rp-api.christygijo82.workers.dev";\nconst API_BASE = API_ORIGIN.replace(/\\/$/, "") + "/api";\nconst REALTIME_URL = API_ORIGIN.replace(/^https:/, "wss:").replace(/^http:/, "ws:").replace(/\\/$/, "") + "/realtime";
 const css = `
 .nexus-auth-layer{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;overflow:auto;padding:22px;background:radial-gradient(ellipse at 16% 12%,rgba(19,91,100,.18),transparent 38%),linear-gradient(145deg,#07121a,#0b1821 58%,#111b22);font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#f0f2ed}
 .nexus-auth-card{box-sizing:border-box;width:min(940px,100%);min-height:520px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.85fr);overflow:hidden;border:1px solid #31434a;border-radius:18px;background:#101d25;box-shadow:0 28px 90px #0008}
