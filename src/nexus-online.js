@@ -46,6 +46,7 @@ function addStyles() {
   const style = document.createElement("style");
   style.textContent = css + (EMBEDDED_ANDROID ? `
 .nexus-auth-card{box-shadow:none}
+.nexus-mobile-app-link{display:none!important}
 .nexus-hud{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 ` : "");
   document.head.append(style);
