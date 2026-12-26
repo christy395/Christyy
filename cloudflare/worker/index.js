@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const TTL = 604800;
-const PBKDF2_ROUNDS = 150000;
+const PBKDF2_ROUNDS = 100000;\nconst PBKDF2_MAX_ROUNDS = 100000;
 const MAX_BODY = 24576;
 
 const JOBS = [
@@ -96,24 +96,42 @@ async function verifyToken(token, env) {
     return ok ? {userId:String(body.sub)} : null;
   } catch { return null; }
 }
-async function hashPassword(value) {
-  const salt = new Uint8Array(16); crypto.getRandomValues(salt);
-  const key = await crypto.subtle.importKey("raw",enc.encode(value),"PBKDF2",false,["deriveBits"]);
-  const hash = await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:PBKDF2_ROUNDS},key,256);
-  return "pbkdf2$"+PBKDF2_ROUNDS+"$"+b64(salt)+"$"+b64(hash);
+async function pepperPassword(value, env) {
+  const pepper = String(env.PASSWORD_PEPPER || "");
+  if (pepper.length < 32) throw new Error("PASSWORD_PEPPER Worker secret is not configured.");
+  const pepperKey = await crypto.subtle.importKey(
+    "raw", enc.encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", pepperKey, enc.encode(value)));
 }
-async function checkPassword(value, saved) {
+async function hashPassword(value, env) {
+  const salt = new Uint8Array(16);
+  crypto.getRandomValues(salt);
+  const peppered = await pepperPassword(value, env);
+  const key = await crypto.subtle.importKey("raw", peppered, "PBKDF2", false, ["deriveBits"]);
+  const hash = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ROUNDS }, key, 256
+  );
+  return "pbkdf2$" + PBKDF2_ROUNDS + "$" + b64(salt) + "$" + b64(hash);
+}
+async function checkPassword(value, saved, env) {
   try {
-    const [method,rounds,salt,hash] = String(saved).split("$");
-    const n = Number(rounds);
-    if (method!=="pbkdf2"||!Number.isInteger(n)||n<100000||n>500000) return false;
-    const key = await crypto.subtle.importKey("raw",enc.encode(value),"PBKDF2",false,["deriveBits"]);
-    const result = new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unb64(salt),iterations:n},key,256));
+    const [method, rounds, salt, hash] = String(saved).split("$");
+    const iterations = Number(rounds);
+    if (method !== "pbkdf2" || !Number.isInteger(iterations) || iterations < 100000 || iterations > PBKDF2_MAX_ROUNDS) return false;
+    const peppered = await pepperPassword(value, env);
+    const key = await crypto.subtle.importKey("raw", peppered, "PBKDF2", false, ["deriveBits"]);
+    const result = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt: unb64(salt), iterations }, key, 256
+    ));
     const expected = unb64(hash);
-    if (result.length!==expected.length) return false;
-    let diff=0; for(let i=0;i<result.length;i++) diff |= result[i]^expected[i];
-    return diff===0;
-  } catch { return false; }
+    if (result.length !== expected.length) return false;
+    let diff = 0;
+    for (let i = 0; i < result.length; i += 1) diff |= result[i] ^ expected[i];
+    return diff === 0;
+  } catch {
+    return false;
+  }
 }
 
 function validUser(v){return typeof v==="string"&&/^[a-zA-Z0-9_]{3,20}$/.test(v.trim());}
@@ -174,7 +192,7 @@ async function api(req,env,url){
     if(!validUser(name))return fail(400,"Username must be 3–20 letters, numbers, or underscores.");
     if(pass.length<10||pass.length>72)return fail(400,"Password must be 10–72 characters.");
     if(!await rateLimit(req,env,name.toLowerCase()))return fail(429,"Too many attempts. Try again later.");
-    const id=crypto.randomUUID(),hash=await hashPassword(pass);
+    const id=crypto.randomUUID(),hash=await hashPassword(pass,env);
     try{await env.DB.prepare("INSERT INTO nexus_users(id,username,username_key,password_hash) VALUES(?,?,?,?)").bind(id,name,name.toLowerCase(),hash).run();}
     catch{return fail(409,"That username is already taken.");}
     return respond({token:await signToken(id,env)},201);
@@ -184,7 +202,7 @@ async function api(req,env,url){
     if(!name||pass.length>72)return fail(400,"Enter your username and password.");
     if(!await rateLimit(req,env,name))return fail(429,"Too many attempts. Try again later.");
     const r=await env.DB.prepare("SELECT id,password_hash FROM nexus_users WHERE username_key=?").bind(name).first();
-    if(!r||!await checkPassword(pass,r.password_hash))return fail(401,"Username or password is incorrect.");
+    if(!r||!await checkPassword(pass,r.password_hash,env))return fail(401,"Username or password is incorrect.");
     return respond({token:await signToken(r.id,env)});
   }
   const uid=await userId(req,env);
@@ -318,7 +336,7 @@ export default {
       return cors(await api(request,env,url));
     }catch(e){
       if(e instanceof HttpError)return cors(fail(e.status,e.message));
-      console.error("NEXUS RP managed API error:",e);
+      console.error("NEXUS RP managed API error:",String(e));
       return cors(fail(500,"The NEXUS RP service could not complete that request."));
     }
   }
