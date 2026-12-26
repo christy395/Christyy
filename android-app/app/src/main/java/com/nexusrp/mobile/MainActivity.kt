@@ -35,7 +35,27 @@ class MainActivity : android.app.Activity() {
     private val assetLoader by lazy {
         WebViewAssetLoader.Builder()
             .setDomain(APP_ASSET_DOMAIN)
-            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this, "game"))
+            .addPathHandler("/", WebViewAssetLoader.PathHandler { path ->
+                val relativePath = path.removePrefix("/")
+                if (relativePath.isBlank() || relativePath.split('/').any { it == ".." }) {
+                    null
+                } else {
+                    try {
+                        val input = this@MainActivity.assets.open("game/$relativePath")
+                        val mimeType = mimeTypeFor(relativePath)
+                        val encoding = if (
+                            mimeType.startsWith("text/") ||
+                            mimeType.contains("json") ||
+                            mimeType.contains("javascript") ||
+                            mimeType.contains("xml")
+                        ) "utf-8" else null
+                        WebResourceResponse(mimeType, encoding, input)
+                    } catch (_: java.io.FileNotFoundException) {
+                        // Let the request continue to the remote asset fallback below.
+                        null
+                    }
+                }
+            })
             .build()
     }
 
