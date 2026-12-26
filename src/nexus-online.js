@@ -7,13 +7,30 @@ import { groundAt } from "./terrain.js";
 const TOKEN_KEY = "nexus-rp-access-token";
 const API_BASE = "/api";
 const css = `
-.nexus-auth-layer{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;padding:18px;background:rgba(5,10,19,.84);backdrop-filter:blur(14px);font-family:Inter,system-ui,sans-serif;color:#f4f8ff}
-.nexus-auth-card{width:min(440px,100%);padding:26px;border:1px solid rgba(88,220,233,.34);border-radius:22px;background:linear-gradient(145deg,#101c2d,#08111e);box-shadow:0 24px 90px #0009}
-.nexus-auth-card h1{margin:0;color:#fff;font-size:30px;letter-spacing:.04em}.nexus-auth-card p{color:#9fb4c9;line-height:1.5}.nexus-auth-card label{display:block;margin:13px 0 6px;color:#b9d0df;font-size:12px}
-.nexus-auth-card input,.nexus-auth-card button,.nexus-hud input,.nexus-hud select,.nexus-hud button{font:inherit}
-.nexus-auth-card input{box-sizing:border-box;width:100%;padding:13px;border:1px solid #29445b;border-radius:11px;background:#07111e;color:#fff;outline:none}
-.nexus-auth-actions{display:flex;gap:10px;margin-top:18px}.nexus-auth-card button,.nexus-hud button{border:0;border-radius:10px;padding:11px 14px;background:#15b7c5;color:#04121a;font-weight:800;cursor:pointer}.nexus-auth-card button.secondary,.nexus-hud button.secondary{background:#1c3043;color:#e7f4ff}
-.nexus-auth-error{min-height:20px;color:#ffadad;font-size:13px}.nexus-auth-note{font-size:11px;color:#71889e}
+.nexus-auth-layer{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;overflow:auto;padding:22px;background:radial-gradient(ellipse at 16% 12%,rgba(19,91,100,.18),transparent 38%),linear-gradient(145deg,#07121a,#0b1821 58%,#111b22);font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#f0f2ed}
+.nexus-auth-card{box-sizing:border-box;width:min(940px,100%);min-height:520px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.85fr);overflow:hidden;border:1px solid #31434a;border-radius:18px;background:#101d25;box-shadow:0 28px 90px #0008}
+.nexus-auth-story{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding:38px 40px;background:linear-gradient(155deg,#172c34 0%,#12232c 58%,#18252a 100%);border-right:1px solid #31434a}
+.nexus-auth-mark{display:flex;align-items:center;gap:12px}.nexus-auth-symbol{width:42px;height:42px;display:grid;place-items:center;border:1px solid #a88b60;border-radius:11px;color:#d9bc89;font:800 22px/1 Georgia,serif}.nexus-auth-mark strong{display:block;font-size:14px;letter-spacing:.14em}.nexus-auth-mark small{display:block;margin-top:4px;color:#9eafb0;font-size:9px;letter-spacing:.19em}
+.nexus-auth-story-copy{max-width:430px;margin:46px 0}.nexus-auth-kicker,.nexus-auth-step{color:#c6a978;font-size:10px;font-weight:800;letter-spacing:.19em;text-transform:uppercase}
+.nexus-auth-story h1{max-width:420px;margin:15px 0 13px;color:#f1eee5;font:500 clamp(34px,4.5vw,51px)/1.06 Georgia,'Times New Roman',serif;letter-spacing:-.035em}
+.nexus-auth-story-copy>p{max-width:390px;margin:0;color:#b0bec0;font-size:14px;line-height:1.75}
+.nexus-auth-details{display:flex;flex-wrap:wrap;gap:8px;margin-top:25px}.nexus-auth-details span{padding:8px 10px;border:1px solid #40545a;border-radius:6px;color:#d1dad6;font-size:10px;letter-spacing:.04em}
+.nexus-auth-story-foot{color:#7f959a;font-size:9px;letter-spacing:.14em;text-transform:uppercase}
+.nexus-auth-side{display:flex;flex-direction:column;justify-content:center;padding:38px 34px;background:#101a22}
+.nexus-auth-side-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px;padding-bottom:13px;border-bottom:1px solid #2b3b42}
+.nexus-auth-side-head strong{color:#e9eee9;font-size:12px;letter-spacing:.1em}.nexus-auth-side-head span:last-child{color:#789196;font-size:9px;letter-spacing:.13em}
+.nexus-auth-side h2{margin:0 0 8px;color:#f0f1ec;font:500 27px/1.2 Georgia,'Times New Roman',serif}
+.nexus-auth-side p{margin:0 0 20px;color:#9fadb0;font-size:12px;line-height:1.6}
+.nexus-auth-card label{display:block;margin:15px 0 7px;color:#c5d0ce;font-size:11px;font-weight:650;letter-spacing:.04em}
+.nexus-auth-card input{box-sizing:border-box;width:100%;padding:13px 14px;border:1px solid #3a4c52;border-radius:7px;background:#09141b;color:#f6f4ed;font:13px Inter,system-ui,sans-serif;outline:none;transition:border-color .15s,box-shadow .15s}
+.nexus-auth-card input:focus{border-color:#b69a6c;box-shadow:0 0 0 3px #b69a6c22}
+.nexus-auth-actions{display:flex;gap:9px;margin-top:20px}.nexus-auth-card button,.nexus-hud button{border:1px solid #b99a68;border-radius:7px;padding:12px 15px;background:#c0a274;color:#1b211f;font:750 12px Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s}.nexus-auth-card button:hover:not(:disabled){background:#d0b487;transform:translateY(-1px)}.nexus-auth-card button.secondary,.nexus-hud button.secondary{border-color:#40535a;background:#1b2a32;color:#e5ece8}.nexus-auth-card button:disabled{opacity:.5;cursor:wait}
+.nexus-auth-actions button{flex:1;min-height:44px}.nexus-auth-error{min-height:20px;margin-top:12px;color:#f0a3a0;font-size:12px;line-height:1.45}.nexus-auth-note{margin-top:17px;color:#71868b;font-size:10px;line-height:1.6}
+.nexus-install-summary{display:flex;justify-content:space-between;gap:12px;margin:17px 0 9px;color:#d9e1dc;font-size:11px}.nexus-install-summary span:last-child{color:#d5b884;font-variant-numeric:tabular-nums}
+.nexus-install-progress{height:8px;overflow:hidden;border-radius:5px;background:#24343a}.nexus-install-progress>span{display:block;width:0;height:100%;border-radius:5px;background:linear-gradient(90deg,#9b815a,#d7bd8c);transition:width .16s}
+.nexus-install-status{min-height:34px;margin-top:11px;color:#9facad;font-size:11px;line-height:1.5}
+.nexus-install-actions{display:grid;gap:8px;margin-top:14px}.nexus-install-actions button{width:100%}.nexus-pwa-hint{margin-top:12px;color:#788d91;font-size:10px;line-height:1.55}
+.nexus-pwa-button{display:none!important}.nexus-pwa-button.visible{display:block!important}
 .nexus-hud{position:fixed;z-index:10010;top:12px;right:12px;width:min(340px,calc(100vw - 24px));padding:12px;border:1px solid #4d8293;border-radius:15px;background:rgba(6,17,29,.9);backdrop-filter:blur(10px);color:#effaff;font:13px Inter,system-ui,sans-serif;box-shadow:0 10px 32px #0005}
 .nexus-hud-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.nexus-hud-brand{font-weight:900;letter-spacing:.08em}.nexus-hud-status{color:#63e4d2;font-size:11px}.nexus-hud-meta{color:#c2d2e0;margin:6px 0}.nexus-hud-actions{display:flex;gap:7px;flex-wrap:wrap}.nexus-hud button{padding:8px 10px;font-size:12px}
 .nexus-hud-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid #294356}.nexus-hud-panel.open{display:block}.nexus-hud select{width:100%;padding:9px;border-radius:9px;background:#07111e;color:#fff;border:1px solid #29445b}
@@ -38,7 +55,8 @@ const css = `
 .nexus-faction-review{padding:9px 0;border-bottom:1px solid #263943}
 .nexus-faction-review strong{display:block;color:#eaf0ed;font-size:12px}.nexus-faction-review p{margin:4px 0;color:#aab9bd;font-size:11px;line-height:1.4}
 .nexus-faction-review-actions{display:flex;gap:6px}.nexus-faction-review-actions button{padding:6px 9px;font-size:10px}.nexus-faction-review-actions button.reject{background:#34434a;color:#e3e9e7}
-@media(max-width:600px){.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}.nexus-auth-card{padding:21px}}
+@media(max-width:700px){.nexus-auth-layer{place-items:start center;padding:12px}.nexus-auth-card{grid-template-columns:1fr;min-height:0;border-radius:13px}.nexus-auth-story{padding:21px 21px 14px;border-right:0;border-bottom:1px solid #31434a}.nexus-auth-story-copy{margin:22px 0 13px}.nexus-auth-story h1{font-size:34px}.nexus-auth-story-copy>p{font-size:12px}.nexus-auth-details{margin-top:14px}.nexus-auth-story-foot{display:none}.nexus-auth-side{padding:23px 21px}.nexus-auth-side-head{margin-bottom:19px}.nexus-auth-side h2{font-size:24px}.nexus-hud{top:auto;bottom:10px;right:8px;width:min(300px,calc(100vw - 16px));padding:10px}}
+@media(min-width:701px) and (max-height:650px){.nexus-auth-card{min-height:0}.nexus-auth-story,.nexus-auth-side{padding:24px 30px}.nexus-auth-story-copy{margin:24px 0}.nexus-auth-story h1{font-size:38px}}
 `;
 let stylesReady = false;
 function addStyles() {
@@ -80,19 +98,43 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   auth.className = "nexus-auth-layer";
   auth.innerHTML = `
     <section class="nexus-auth-card">
-      <h1>NEXUS RP</h1>
-      <p>Sign in to enter the shared city. Your character, wallet and job progress are stored on the game server.</p>
-      <div id="nexus-auth-form">
-        <label for="nexus-user">Username</label><input id="nexus-user" autocomplete="username" maxlength="20" placeholder="Choose a username">
-        <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" placeholder="At least 10 characters">
-        <div class="nexus-auth-actions"><button id="nexus-login" type="button">Sign in</button><button id="nexus-register" class="secondary" type="button">Create account</button></div>
+      <div class="nexus-auth-story">
+        <div class="nexus-auth-mark"><span class="nexus-auth-symbol">N</span><span><strong>NEXUS RP</strong><small>ONLINE ROLEPLAY CITY</small></span></div>
+        <div class="nexus-auth-story-copy">
+          <div class="nexus-auth-kicker">WELCOME TO NEXUS CITY</div>
+          <h1>Find your place<br>in the city.</h1>
+          <p>Start with a character. Meet people, discover the city and build a story that belongs to you.</p>
+          <div class="nexus-auth-details"><span>Shared online city</span><span>Player characters</span><span>Live roleplay</span></div>
+        </div>
+        <div class="nexus-auth-story-foot">WORLDHOOD 3D FOUNDATION · NEXUS RP ONLINE</div>
       </div>
-      <div id="nexus-character-form" hidden>
-        <label for="nexus-character-name">Character name</label><input id="nexus-character-name" maxlength="24" placeholder="Alex Morgan">
-        <div class="nexus-auth-actions"><button id="nexus-create-character" type="button">Create character</button></div>
+      <div class="nexus-auth-side">
+        <div class="nexus-auth-side-head"><strong>PLAYER ACCESS</strong><span id="nexus-auth-step">ACCOUNT</span></div>
+        <div id="nexus-auth-form">
+          <h2>Welcome back.</h2>
+          <p>Sign in to continue, or create an account to begin your character.</p>
+          <label for="nexus-user">Username</label><input id="nexus-user" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="3–20 letters, numbers or _">
+          <label for="nexus-pass">Password</label><input id="nexus-pass" type="password" autocomplete="current-password" maxlength="72" placeholder="At least 10 characters">
+          <div class="nexus-auth-actions"><button id="nexus-login" type="button">Sign in</button><button id="nexus-register" class="secondary" type="button">Create account</button></div>
+          <div class="nexus-auth-note">Your account saves your character and progress on the NEXUS RP server. Use a unique password and never share it.</div>
+        </div>
+        <div id="nexus-character-form" hidden>
+          <h2>Create your character.</h2>
+          <p>Choose the name people in NEXUS City will see above your character.</p>
+          <label for="nexus-character-name">Character name</label><input id="nexus-character-name" maxlength="24" placeholder="Alex Morgan">
+          <div class="nexus-auth-actions"><button id="nexus-create-character" type="button">Continue</button></div>
+        </div>
+        <div id="nexus-install-form" hidden>
+          <h2>Download the city.</h2>
+          <p>The first setup downloads the Helsinki map, buildings, terrain, vehicles, character models, textures, fonts and game interface. The files are saved on this device for future launches.</p>
+          <div class="nexus-install-summary"><span id="nexus-install-size">Preparing download details…</span><span id="nexus-install-percent">0%</span></div>
+          <div class="nexus-install-progress" role="progressbar" aria-label="NEXUS RP game download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="nexus-install-fill"></span></div>
+          <div id="nexus-install-status" class="nexus-install-status" role="status" aria-live="polite">Checking files already on this device…</div>
+          <div class="nexus-install-actions"><button id="nexus-install-start" type="button" disabled>Check game files</button><button id="nexus-pwa-install" class="secondary nexus-pwa-button" type="button">Install NEXUS RP app</button></div>
+          <div class="nexus-pwa-hint">A stable internet connection is required for the first download. Wi-Fi is recommended. The city package is stored in browser app storage and may be removed by device storage settings.</div>
+        </div>
+        <div class="nexus-auth-error" id="nexus-auth-error" role="status"></div>
       </div>
-      <div class="nexus-auth-error" id="nexus-auth-error" role="status"></div>
-      <div class="nexus-auth-note">Use a unique password. Never share your password with other players.</div>
     </section>`;
   document.body.append(auth);
 
@@ -129,6 +171,20 @@ export function createNexusOnline({ scene, getActor, getMode }) {
 
   const el = (id) => document.getElementById(id);
   const showError = (message) => { el("nexus-auth-error").textContent = message || ""; };
+  const showAccountForm = (message = "") => {
+    el("nexus-auth-form").hidden = false;
+    el("nexus-character-form").hidden = true;
+    el("nexus-install-form").hidden = true;
+    el("nexus-auth-step").textContent = "ACCOUNT";
+    showError(message);
+  };
+  const showCharacterForm = () => {
+    el("nexus-auth-form").hidden = true;
+    el("nexus-character-form").hidden = false;
+    el("nexus-install-form").hidden = true;
+    el("nexus-auth-step").textContent = "CHARACTER";
+    showError("");
+  };
   const setStatus = (message) => { el("nexus-online-status").textContent = message; };
   const setMeta = () => {
     if (!profile?.character) return;
@@ -157,9 +213,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     if (socket) socket.close();
     hud.hidden = true;
     auth.hidden = false;
-    auth.querySelector("#nexus-auth-form").hidden = false;
-    auth.querySelector("#nexus-character-form").hidden = true;
-    showError(message);
+    showAccountForm(message);
     document.body.append(auth);
   }
   function connect() {
@@ -311,19 +365,244 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     ).join("") : "<small>No applications waiting for review.</small>";
   }
 
-  async function finishSignIn() {
-    profile = await api("/me");
-    if (!profile.character) {
-      el("nexus-auth-form").hidden = true;
-      el("nexus-character-form").hidden = false;
-      showError("Create your character to enter the city.");
+
+  const GAME_CACHE_NAME = "nexus-rp-game-assets-v1";
+  let gameManifest = null;
+  let installingAssets = false;
+  let installController = null;
+  let deferredInstallPrompt = null;
+
+  const formatBytes = (bytes) => {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1024 ? (mb / 1024).toFixed(2) + " GB" : mb.toFixed(1) + " MB";
+  };
+
+  async function preparePwa() {
+    if (!("serviceWorker" in navigator) || !window.isSecureContext || !("caches" in window)) {
+      throw new Error("Installable game storage needs a secure HTTPS connection and a browser with offline storage support.");
+    }
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await Promise.race([
+        new Promise((resolve) => navigator.serviceWorker.addEventListener("controllerchange", resolve, { once: true })),
+        new Promise((resolve) => setTimeout(resolve, 4000))
+      ]);
+    }
+  }
+
+  async function loadGameManifest() {
+    const response = await fetch("/game-assets.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("The game download list could not be loaded. Check your internet connection and try again.");
+    const manifest = await response.json();
+    if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.assets) || !manifest.assets.length) {
+      throw new Error("The game download list is invalid. Please refresh the game.");
+    }
+    if (manifest.assets.some((asset) => !asset.url?.startsWith("/") || !Number.isSafeInteger(asset.size) || typeof asset.sha256 !== "string")) {
+      throw new Error("The game download list contains an invalid file entry.");
+    }
+    return manifest;
+  }
+
+  async function inspectGameCache(manifest) {
+    const cache = await caches.open(GAME_CACHE_NAME);
+    let presentBytes = 0;
+    let presentFiles = 0;
+    const missing = [];
+    for (const asset of manifest.assets) {
+      const cached = await cache.match(asset.url);
+      if (cached && cached.headers.get("x-nexus-asset-hash") === asset.sha256) {
+        presentBytes += asset.size;
+        presentFiles += 1;
+      } else {
+        missing.push(asset);
+      }
+    }
+    return { cache, presentBytes, presentFiles, missing, missingBytes: missing.reduce((sum, asset) => sum + asset.size, 0) };
+  }
+
+  function paintInstallProgress(received, total, filesDone, filesTotal, message) {
+    const percent = total ? Math.min(100, Math.floor(received / total * 100)) : 100;
+    el("nexus-install-fill").style.width = percent + "%";
+    el("nexus-install-percent").textContent = percent + "%";
+    el("nexus-install-size").textContent = formatBytes(received) + " / " + formatBytes(total);
+    el("nexus-install-status").textContent = message || (filesDone + " of " + filesTotal + " files saved on this device.");
+    el("nexus-install-fill").parentElement.setAttribute("aria-valuenow", String(percent));
+  }
+
+  async function showGameInstaller() {
+    auth.hidden = false;
+    document.body.append(auth);
+    el("nexus-auth-form").hidden = true;
+    el("nexus-character-form").hidden = true;
+    el("nexus-install-form").hidden = false;
+    el("nexus-auth-step").textContent = "GAME SETUP";
+    el("nexus-install-start").disabled = true;
+    el("nexus-install-start").textContent = "Checking game files…";
+    paintInstallProgress(0, 0, 0, 0, "Connecting to NEXUS RP download service…");
+    try {
+      await preparePwa();
+      gameManifest = await loadGameManifest();
+      const inspected = await inspectGameCache(gameManifest);
+      const totalBytes = gameManifest.totalBytes || gameManifest.assets.reduce((sum, asset) => sum + asset.size, 0);
+      paintInstallProgress(
+        inspected.presentBytes,
+        totalBytes,
+        inspected.presentFiles,
+        gameManifest.assets.length,
+        inspected.missing.length
+          ? "First-time setup · " + inspected.missing.length.toLocaleString() + " files still need to be downloaded."
+          : "All game files are already installed on this device."
+      );
+      el("nexus-install-start").textContent = inspected.missing.length
+        ? "Download " + formatBytes(inspected.missingBytes)
+        : "Enter the city";
+      el("nexus-install-start").disabled = false;
+      el("nexus-install-start").dataset.ready = inspected.missing.length ? "download" : "enter";
+    } catch (error) {
+      el("nexus-install-status").textContent = error.message;
+      el("nexus-install-start").textContent = "Retry check";
+      el("nexus-install-start").dataset.ready = "check";
+      el("nexus-install-start").disabled = false;
+    }
+  }
+
+  async function downloadOneAsset(cache, asset, signal, activeBytes, onProgress) {
+    const response = await fetch(asset.url, {
+      cache: "no-store",
+      headers: { "X-Nexus-Asset-Download": "1" },
+      signal
+    });
+    if (!response.ok) throw new Error("Could not download " + asset.url + " (" + response.status + ").");
+    const headers = new Headers(response.headers);
+    headers.set("x-nexus-asset-hash", asset.sha256);
+    if (!response.body) {
+      const data = await response.arrayBuffer();
+      activeBytes.set(asset.url, data.byteLength);
+      onProgress();
+      await cache.put(asset.url, new Response(data, { status: response.status, statusText: response.statusText, headers }));
       return;
     }
+    const reader = response.body.getReader();
+    let received = 0;
+    const stream = new ReadableStream({
+      async pull(controller) {
+        try {
+          const part = await reader.read();
+          if (part.done) {
+            controller.close();
+            return;
+          }
+          received += part.value.byteLength;
+          activeBytes.set(asset.url, received);
+          onProgress();
+          controller.enqueue(part.value);
+        } catch (error) {
+          controller.error(error);
+        }
+      },
+      cancel(reason) {
+        reader.cancel(reason).catch(() => {});
+      }
+    });
+    await cache.put(asset.url, new Response(stream, {
+      status: response.status,
+      statusText: response.statusText,
+      headers
+    }));
+  }
+
+  async function installGameAssets() {
+    if (installingAssets || !gameManifest) return;
+    installingAssets = true;
+    installController = new AbortController();
+    const button = el("nexus-install-start");
+    button.disabled = true;
+    button.textContent = "Downloading…";
+    let completedBytes = 0;
+    let completedFiles = 0;
+    const activeBytes = new Map();
+    const totalBytes = gameManifest.totalBytes || gameManifest.assets.reduce((sum, asset) => sum + asset.size, 0);
+    const totalFiles = gameManifest.assets.length;
+    try {
+      const inspected = await inspectGameCache(gameManifest);
+      completedBytes = inspected.presentBytes;
+      completedFiles = inspected.presentFiles;
+      const missing = inspected.missing;
+      paintInstallProgress(completedBytes, totalBytes, completedFiles, totalFiles, "Preparing " + missing.length.toLocaleString() + " remaining files…");
+      const cache = inspected.cache;
+      let cursor = 0;
+      const updateProgress = () => {
+        const active = Array.from(activeBytes.values()).reduce((sum, value) => sum + value, 0);
+        paintInstallProgress(
+          Math.min(totalBytes, completedBytes + active),
+          totalBytes,
+          completedFiles,
+          totalFiles,
+          "Downloading city files · " + completedFiles.toLocaleString() + " / " + totalFiles.toLocaleString() + " saved"
+        );
+      };
+      const worker = async () => {
+        while (true) {
+          if (installController.signal.aborted) throw new DOMException("Download cancelled", "AbortError");
+          const index = cursor++;
+          if (index >= missing.length) return;
+          const asset = missing[index];
+          await downloadOneAsset(cache, asset, installController.signal, activeBytes, updateProgress);
+          activeBytes.delete(asset.url);
+          completedBytes += asset.size;
+          completedFiles += 1;
+          updateProgress();
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, () => worker()));
+      paintInstallProgress(totalBytes, totalBytes, totalFiles, totalFiles, "Download complete. All NEXUS RP game files are saved on this device.");
+      button.textContent = "Enter the city";
+      button.dataset.ready = "enter";
+      button.disabled = false;
+    } catch (error) {
+      if (error.name === "AbortError") {
+        el("nexus-install-status").textContent = "Download paused. Files already saved will be kept; press retry to continue.";
+      } else {
+        el("nexus-install-status").textContent = error.message + " Your completed files are still saved. Check your connection or device storage, then retry.";
+      }
+      button.textContent = "Retry download";
+      button.dataset.ready = "download";
+      button.disabled = false;
+    } finally {
+      installingAssets = false;
+      installController = null;
+    }
+  }
+
+  function enterGame() {
     auth.remove();
     hud.hidden = false;
     setMeta();
     connect();
     loadJobs().catch((error) => chatLine("System", error.message));
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    el("nexus-pwa-install").classList.add("visible");
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    el("nexus-pwa-install").classList.remove("visible");
+    el("nexus-install-status").textContent = "NEXUS RP has been added to your home screen.";
+  });
+
+  async function finishSignIn() {
+    profile = await api("/me");
+    if (!profile.character) {
+      showCharacterForm();
+      showError("Create your character to enter NEXUS City.");
+      return;
+    }
+    await showGameInstaller();
   }
   async function signIn(action) {
     const username = el("nexus-user").value.trim();
@@ -338,17 +617,26 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   }
 
   el("nexus-login").addEventListener("click", () => signIn("login"));
+  el("nexus-install-start").addEventListener("click", () => {
+    const action = el("nexus-install-start").dataset.ready;
+    if (action === "enter") enterGame();
+    else if (action === "download") installGameAssets();
+    else showGameInstaller();
+  });
+  el("nexus-pwa-install").addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice.catch(() => null);
+    deferredInstallPrompt = null;
+    el("nexus-pwa-install").classList.remove("visible");
+  });
   el("nexus-register").addEventListener("click", () => signIn("register"));
   el("nexus-pass").addEventListener("keydown", (event) => { if (event.key === "Enter") signIn("login"); });
   el("nexus-create-character").addEventListener("click", async () => {
     showError("");
     try {
       profile = await api("/characters", { method: "POST", body: JSON.stringify({ name: el("nexus-character-name").value }) });
-      auth.remove();
-      hud.hidden = false;
-      setMeta();
-      connect();
-      await loadJobs();
+      await finishSignIn();
     } catch (error) { showError(error.message); }
   });
   el("nexus-job-select").addEventListener("change", () => {
@@ -415,9 +703,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     remotes.clear();
     hud.hidden = true;
     auth.hidden = false;
-    auth.querySelector("#nexus-auth-form").hidden = false;
-    auth.querySelector("#nexus-character-form").hidden = true;
-    showError("Signed out.");
+    showAccountForm("Signed out.");
     document.body.append(auth);
   });
 

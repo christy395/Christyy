@@ -10,16 +10,21 @@ RUN apt-get update \
 
 COPY scripts/brand-nexus.mjs /app/scripts/brand-nexus.mjs
 COPY src/nexus-online.js /app/worldhood/src/nexus-online.js
+COPY scripts/build-game-manifest.mjs /app/scripts/build-game-manifest.mjs
 
 RUN git init /app/worldhood \
     && git -C /app/worldhood remote add origin https://github.com/worldhood/worldhood.git \
     && git -C /app/worldhood fetch --depth 1 origin "${WORLDHOOD_COMMIT}" \
     && git -C /app/worldhood checkout --detach FETCH_HEAD
 
-RUN node /app/scripts/brand-nexus.mjs /app/worldhood
+COPY public/ /app/worldhood/public/
+
+RUN node --check /app/scripts/build-game-manifest.mjs \
+    && node --check /app/worldhood/public/sw.js \
+    && node /app/scripts/brand-nexus.mjs /app/worldhood
 
 WORKDIR /app/worldhood
-RUN npm ci && npm run build
+RUN npm ci && npm run build && node /app/scripts/build-game-manifest.mjs /app/worldhood/dist
 
 FROM nginx:1.27-alpine AS runtime
 COPY nginx.conf /etc/nginx/conf.d/default.conf

@@ -63,7 +63,7 @@ Put HTTPS in front of port 8080 using your preferred reverse proxy or hosting pl
 
 After HTTPS is configured, open `https://YOUR_GAME_DOMAIN/api/health`. A healthy response contains `ok: true` and the current online count.
 
-Register a test account, create a character, connect from a second browser/device, and test player visibility and chat. Test a civilian shift and confirm the wallet/XP changes persist after signing out and back in.
+Open the HTTPS game URL on Android Chrome or a desktop browser. Create an account, create a character, then use the first-run installer to download the Helsinki game package. The download progress is calculated from the generated `game-assets.json` list; successful files are kept in Cache Storage so a retry only downloads missing or changed files. Use the browser's Install app / Add to Home screen command (or the in-game install prompt where available) to add the NEXUS RP PWA. The web app still needs an internet connection for sign-in and online multiplayer.
 
 ## 5. Update
 
@@ -79,3 +79,8 @@ docker compose up -d
 The default connection cap is 200, but it is only a limit enforced by the server. It does not demonstrate that the deployment can handle 200 players smoothly. The API snapshots nearby players at 10 updates per second and limits remote visibility to 600 metres; this still needs real load testing on the chosen host.
 
 The current civilian shift payout is time-gated and server-recorded, but route completion is not validated yet. The organization register supports applications, one active membership per character and staff approval/rejection. Faction-specific uniforms, duty tools, rank progression, missions and full moderation are still future work. Housing, owned vehicle persistence, inventory, voice and native Android app packaging are also not part of this milestone.
+
+
+## First-run game download and PWA install
+
+The web image generates `game-assets.json` after the Worldhood build. It contains each default Helsinki runtime file's URL, byte size and SHA-256 checksum. The onboarding installer downloads the built UI, map data, building tiles, models, materials and fonts into Cache Storage. It reports the actual bytes and retains successful files when a download is interrupted. New or changed files are fetched on the next setup check. The service worker serves cached game assets first and leaves `/api/` and `/realtime` online requests uncached. HTTPS is required for service workers and home-screen installation. This package is a Progressive Web App, not a signed native APK.

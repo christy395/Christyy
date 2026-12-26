@@ -13,6 +13,7 @@ function replaceRequired(source, from, to, label) {
 
 let html = read('index.html');
 html = replaceRequired(html, '<title>worldhood — Explore the world</title>', '<title>NEXUS RP — Live the city</title>', 'page title');
+html = replaceRequired(html, '<meta name="theme-color" content="#f3f0e9" />', '<meta name="theme-color" content="#08131b" />\n    <link rel="manifest" href="/manifest.webmanifest" />\n    <link rel="icon" type="image/svg+xml" href="/nexus-icon.svg" />\n    <meta name="mobile-web-app-capable" content="yes" />\n    <meta name="apple-mobile-web-app-capable" content="yes" />\n    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />', 'PWA metadata');
 html = replaceRequired(html, 'Explore the world, and build your own corner of it. An open-source city playground to drive, walk, cycle and explore.', 'NEXUS RP — explore a detailed 3D city in this early standalone game preview.', 'description');
 html = html.replaceAll('<meta property="og:site_name" content="worldhood" />', '<meta property="og:site_name" content="NEXUS RP" />');
 html = html.replaceAll('<meta property="og:title" content="worldhood" />', '<meta property="og:title" content="NEXUS RP" />');

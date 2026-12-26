@@ -10,11 +10,12 @@ This repository packages the open-source [Worldhood](https://github.com/worldhoo
 - Driving, walking, bicycle and scooter travel.
 - Existing city traffic, pedestrians, transit, shops and conversations from the Worldhood foundation.
 - Android-friendly touch controls.
+- Installable NEXUS RP web app (PWA) with a first-run download of the default Helsinki map, interface, models, textures and fonts; completed files are cached on the device for later launches.
 - NEXUS RP identity and Docker deployment.
 
 ## Online roleplay systems in this milestone
 
-- Account registration and sign-in.
+- Account registration and sign-in through a custom NEXUS RP onboarding screen.
 - One saved character per account.
 - Password hashing and signed login tokens.
 - Persistent character wallet, bank balance, level and XP.
@@ -29,6 +30,8 @@ This repository packages the open-source [Worldhood](https://github.com/worldhoo
 The civilian job starter framework currently uses server-timed shifts. It does not yet verify that a player completed a physical route or task. Route objectives and job-specific vehicles are not included yet. The organization feature is an application-and-membership starter system: faction-specific uniforms, duty tools, rank progression, missions and full moderation still need implementation. Housing, player-owned vehicles, inventory, businesses, voice chat and mobile APK packaging are also not included yet.
 
 ## Build and host
+
+The first sign-in after account and character setup opens the game installer. It downloads the runtime bundle listed in the build-generated `game-assets.json` file and stores it in browser app storage. The exact download size is calculated from the built files; additional city packs outside the default Helsinki data root are fetched as needed. A supported HTTPS browser can install the PWA to its home screen. This is not a native Android APK.
 
 The GitHub Actions workflow builds two containers:
 

@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "NEXUS RP",
+  "short_name": "NEXUS RP",
+  "description": "An online 3D roleplay city.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08131b",
+  "theme_color": "#08131b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/nexus-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
