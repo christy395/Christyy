@@ -49,6 +49,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   const remotes = new Map();
   let token = localStorage.getItem(TOKEN_KEY) || "";
   let socket = null;
+  let reconnectTimer = null;
+  let reconnectAttempt = 0;
   let lastSend = 0;
   let disposed = false;
   let avatarAssetPromise = null;
@@ -118,14 +120,30 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     while (log.children.length > 20) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
+  function returnToAuth(message) {
+    token = "";
+    localStorage.removeItem(TOKEN_KEY);
+    if (socket) socket.close();
+    hud.hidden = true;
+    auth.hidden = false;
+    auth.querySelector("#nexus-auth-form").hidden = false;
+    auth.querySelector("#nexus-character-form").hidden = true;
+    showError(message);
+    document.body.append(auth);
+  }
   function connect() {
     if (disposed || !token) return;
-    if (socket) socket.close();
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (socket && socket.readyState !== WebSocket.CLOSED) socket.close();
     const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    socket = new WebSocket(scheme + "//" + location.host + "/realtime");
+    const nextSocket = new WebSocket(scheme + "//" + location.host + "/realtime");
+    socket = nextSocket;
     setStatus("Connecting…");
-    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "auth", token })));
-    socket.addEventListener("message", (event) => {
+    nextSocket.addEventListener("open", () => {
+      reconnectAttempt = 0;
+      nextSocket.send(JSON.stringify({ type: "auth", token }));
+    });
+    nextSocket.addEventListener("message", (event) => {
       let packet;
       try { packet = JSON.parse(event.data); } catch { return; }
       if (packet.type === "welcome") {
@@ -144,8 +162,22 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       }
       if (packet.type === "chat") chatLine(packet.from, packet.text);
     });
-    socket.addEventListener("close", () => { if (!disposed && token) setStatus("Reconnecting…"); });
-    socket.addEventListener("error", () => setStatus("Connection error"));
+    nextSocket.addEventListener("close", (event) => {
+      if (socket !== nextSocket || disposed || !token) return;
+      if (event.code === 4401) {
+        returnToAuth("Your session expired. Please sign in again.");
+        return;
+      }
+      if (event.code === 4001) {
+        returnToAuth("This account was signed in on another device.");
+        return;
+      }
+      setStatus("Reconnecting…");
+      const delay = Math.min(15000, 1000 * (2 ** Math.min(reconnectAttempt, 4)));
+      reconnectAttempt += 1;
+      reconnectTimer = setTimeout(connect, delay);
+    });
+    nextSocket.addEventListener("error", () => setStatus("Connection error"));
   }
   async function getAvatarAssets() {
     if (!avatarAssetPromise) {
@@ -287,6 +319,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   el("nexus-signout").addEventListener("click", () => {
     token = "";
     localStorage.removeItem(TOKEN_KEY);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
     if (socket) socket.close();
     for (const remote of remotes.values()) { scene.remove(remote.root); scene.remove(remote.car); }
     remotes.clear();
@@ -362,6 +395,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     update,
     dispose() {
       disposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       if (socket) socket.close();
       for (const remote of remotes.values()) { scene.remove(remote.root); scene.remove(remote.car); }
       remotes.clear();
