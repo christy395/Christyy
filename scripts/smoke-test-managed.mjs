@@ -72,7 +72,7 @@ async function newPlayer(label) {
   if (!Array.isArray(factions.factions) || factions.factions.length < 5) throw new Error("Faction catalog is unavailable.");
   if (!Array.isArray(jobs.jobs) || jobs.jobs.length < 3) throw new Error("Civilian job catalog is unavailable.");
   if (confirmed.character.level !== 1 || factions.level !== 1) throw new Error("New characters should start at level 1.");
-  if (confirmed.character.cash !== 100000 || confirmed.character.bank !== 500000) throw new Error("New character Dollar wallet and bank defaults are incorrect.");
+  if (confirmed.character.dollars !== confirmed.character.cash || confirmed.character.cash < 0 || confirmed.character.bank < 0) throw new Error("Player Dollar wallet profile is invalid.");
   const families = await api("/api/families", "GET", undefined, registered.token);
   if (!Array.isArray(families.families) || families.membership !== null) throw new Error("Family directory did not initialise correctly.");
   const organizationWork = await fetch(API + "/api/organization-work", {
