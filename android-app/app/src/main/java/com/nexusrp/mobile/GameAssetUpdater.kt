@@ -26,7 +26,10 @@ internal class GameAssetUpdater(context: Context) {
     private val installedManifestFile = File(updateRoot, "installed-manifest.json")
     private val baseUrl = "https://nexus-rp.pages.dev"
 
-    init { resetOverlayWhenApkChanges() }
+    init {
+        resetOverlayWhenApkChanges()
+        recoverInterruptedUpdate()
+    }
 
     fun updatedFile(relativePath: String): File? {
         if (!isSafePath(relativePath)) return null
@@ -97,6 +100,24 @@ internal class GameAssetUpdater(context: Context) {
         }
     }
 
+    /**
+     * Restore a usable overlay if Android killed the process during activation.
+     * If the new overlay was already switched in, keep it and discard the old backup;
+     * an out-of-date manifest will cause the next check to safely retry the changed files.
+     */
+    private fun recoverInterruptedUpdate() {
+        if (!updateRoot.exists()) return
+        if (!activeDir.exists() && backupDir.exists()) {
+            if (!backupDir.renameTo(activeDir)) {
+                throw IllegalStateException("Could not restore the previous game files.")
+            }
+        } else if (backupDir.exists()) {
+            backupDir.deleteRecursively()
+        }
+        stagingDir.deleteRecursively()
+        File(updateRoot, "manifest.pending").delete()
+    }
+
     private fun readInstalledManifest(): NexusGameManifest {
         if (installedManifestFile.isFile) {
             try { return parseManifest(installedManifestFile.readText(Charsets.UTF_8)) }
@@ -109,6 +130,7 @@ internal class GameAssetUpdater(context: Context) {
     private fun readRemoteManifest(): NexusGameManifest {
         val connection = URL("$baseUrl/game-assets.json").openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
+        connection.instanceFollowRedirects = false
         connection.connectTimeout = 12000
         connection.readTimeout = 20000
         connection.setRequestProperty("Accept", "application/json")
@@ -162,6 +184,7 @@ internal class GameAssetUpdater(context: Context) {
     private fun downloadAndVerify(asset: NexusGameAsset, destination: File, isCancelled: () -> Boolean, onProgress: (Long) -> Unit) {
         val connection = URL(baseUrl + asset.cacheUrl).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
+        connection.instanceFollowRedirects = false
         connection.connectTimeout = 15000
         connection.readTimeout = 60000
         connection.setRequestProperty("Accept-Encoding", "identity")
