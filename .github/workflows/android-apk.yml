@@ -55,8 +55,18 @@ jobs:
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Prepare named APK release asset
-        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk NEXUS-RP.apk
+      - name: Prepare APK and update metadata
+        shell: bash
+        run: |
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk NEXUS-RP.apk
+          cat > nexus-update.json <<EOF
+          {
+            "versionCode": $NEXUS_VERSION_CODE,
+            "versionName": "$NEXUS_VERSION_NAME",
+            "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
+            "message": "A new NEXUS RP update is available. Download the latest version."
+          }
+          EOF
       - name: Publish stable Android APK download
         uses: softprops/action-gh-release@v2
         with:
@@ -69,26 +79,9 @@ jobs:
             Uses the Cloudflare-managed NEXUS RP game client and realtime backend.
             Requires Android 8.0 or later and an internet connection. This is a testing build, not a Play Store release.
           prerelease: true
-          files: NEXUS-RP.apk
+          files: |
+            NEXUS-RP.apk
+            nexus-update.json
           overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish app update metadata to the game website
-        shell: bash
-        run: |
-          mkdir -p public
-          cat > public/nexus-update.json <<EOF
-          {
-            "versionCode": $NEXUS_VERSION_CODE,
-            "versionName": "$NEXUS_VERSION_NAME",
-            "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
-            "message": "A new NEXUS RP update is available. Download the latest version."
-          }
-          EOF
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/nexus-update.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish NEXUS RP Android update metadata"
-            git push
-          fi
