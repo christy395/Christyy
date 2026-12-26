@@ -127,7 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe app is a native launcher and opens the online NEXUS RP game in the installed browser. Requires Android 8.0+ and internet. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
+          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe game interface and Three.js engine are bundled in the APK and run inside the app. City data, accounts and multiplayer require internet. Requires Android 8.0+. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
           if gh release view android-latest >/dev/null 2>&1; then
             gh release edit android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
           else
