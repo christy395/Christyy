@@ -11,7 +11,7 @@ The visual city is based on the open-source [Worldhood](https://github.com/world
 - Traffic, pedestrians, transit, shops and conversations from the Worldhood foundation.
 - Android-friendly touch controls.
 - Installable NEXUS RP PWA. The default Helsinki map, interface, models, textures and fonts are downloaded on first launch and cached on the device.
-- Native Android WebView wrapper in `android-app/`.
+- Android APK bundles the game page and Three.js engine locally; the in-app Android WebView renders it without opening Chrome.
 
 ## Managed online services
 
@@ -42,7 +42,7 @@ Civilian shifts are time-gated but do not yet verify completion of a physical ro
 
 ## Android app
 
-The Android project is a native WebView shell. It opens the NEXUS RP Pages URL, and the game client connects to the managed API Worker. The APK does not contain the server or all city assets. The first launch downloads the game package from the static game site. Internet access is required for login, realtime multiplayer, chat and other online services.
+The Android APK bundles the game interface and Three.js engine. It runs inside an embedded Android WebView using a secure local app origin; it does not open Chrome or load the hosted game webpage. Large city data and optional models are fetched directly from the configured static asset origin when needed. Accounts, saved characters, realtime multiplayer, chat and other online services still require an internet connection. This is an embedded web-rendered game client, not a full native Kotlin rewrite of the 3D renderer.
 
 The GitHub Actions workflow `Build NEXUS RP Android APK` produces a debug-signed testing APK and publishes it to the `android-latest` prerelease. It is not a Play Store release.
 
