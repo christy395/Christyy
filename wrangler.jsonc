@@ -10,7 +10,7 @@
   "d1_databases": [{
     "binding": "DB",
     "database_name": "nexus-rp-db",
-    "database_id": "SET_AFTER_CREATING_D1"
+    "database_id": "c69abb8d-8e3c-48bd-ba81-440273d9f148"
   }],
   "vars": { "MAX_ONLINE_PLAYERS": "200", "ADMIN_USERNAMES": "" },
   "observability": { "enabled": true }
