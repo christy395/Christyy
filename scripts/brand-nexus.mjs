@@ -54,8 +54,8 @@ main = replaceRequired(main,
   "const nearbyPeople=()=>[...(mobility?.people||[]),...detailPeople,...(marketShopRenderer?.vendors||[]),...(city?.id==='helsinki'?[familyRegistrarNpc]:[])];",
   'Family Registrar interaction target');
 main = replaceRequired(main,
-  "if(!canTalk()||gullEncounter.snapshot().phase==='chase')return false;\\n  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
-  "if(!canTalk()||gullEncounter.snapshot().phase==='chase')return false;\\n  if(city?.id==='helsinki'&&Math.hypot(car.x-familyRegistrarNpc.x,car.z-familyRegistrarNpc.z)<=2.9){peopleInteraction?.close();marketShop?.close();nexusOnline.openFamilies(true);return true;}\\n  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
+  "  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
+  "  if(city?.id==='helsinki'&&Math.hypot(car.x-familyRegistrarNpc.x,car.z-familyRegistrarNpc.z)<=2.9){peopleInteraction?.close();marketShop?.close();nexusOnline.openFamilies(true);return true;}\\n  const result=peopleInteraction.interact(car,nearbyPeople(),{enabled:true});",
   'Family Registrar interaction action');
 main = replaceRequired(main,
   "flushPeople(scene); // every crowd's instances into the shared person batches (person-model.js)",
