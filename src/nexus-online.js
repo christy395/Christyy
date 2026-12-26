@@ -418,6 +418,12 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     }).join("");
     el("nexus-faction-admin").hidden = !profile?.user?.isAdmin;
     if (profile?.user?.isAdmin) await loadAdminApplications();
+    if (membership) await loadOrganizationWork();
+    else {
+      el("nexus-org-work-status").textContent = "Join an organization to start a paid department shift.";
+      el("nexus-org-work-start").disabled = true;
+      el("nexus-org-work-complete").disabled = true;
+    }
   }
 
   async function loadAdminApplications() {
@@ -432,6 +438,75 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     ).join("") : "<small>No applications waiting for review.</small>";
   }
 
+
+  async function loadFamilies() {
+    const data = await api("/families");
+    const membership = data.membership;
+    const current = el("nexus-family-current");
+    current.innerHTML = membership
+      ? "<strong>[" + escapeText(membership.tag) + "] " + escapeText(membership.name) + "</strong><small>" + escapeText(membership.role) + " · Founded " + escapeText(new Date(membership.joined_at || membership.created_at).toLocaleDateString()) + "</small>"
+      : "<strong>No family joined</strong><small>Visit the Family Registrar NPC at Government House to create a family for 5,000,000 Dollar, or request to join a listed family.</small>";
+    el("nexus-family-create-wrap").hidden = Boolean(membership) || !familyRegistrarMode;
+    el("nexus-family-leave").hidden = !membership;
+    el("nexus-family-members-section").hidden = !membership;
+    el("nexus-family-applications-section").hidden = !membership || membership.role !== "Owner";
+    if (familyRegistrarMode && !membership) {
+      el("nexus-family-feedback").textContent = "Family Registrar · Government House · Creation fee: 5,000,000 Dollar.";
+    }
+    if (membership) {
+      el("nexus-family-members").innerHTML = (data.members || []).map((member) =>
+        '<article class="nexus-family-review"><strong>' + escapeText(member.name) + '</strong><small>' + escapeText(member.role) + '</small></article>'
+      ).join("") || "<small>No members listed.</small>";
+      el("nexus-family-applications").innerHTML = (data.applications || []).map((application) =>
+        '<article class="nexus-family-review"><strong>' + escapeText(application.character_name) + '</strong><p>' + escapeText(application.note) + '</p><div class="nexus-family-review-actions"><button type="button" data-family-review="' + escapeText(application.id) + '" data-family-id="' + escapeText(membership.id) + '" data-decision="approve">Accept</button><button type="button" class="secondary" data-family-review="' + escapeText(application.id) + '" data-family-id="' + escapeText(membership.id) + '" data-decision="reject">Decline</button></div></article>'
+      ).join("") || "<small>No join requests waiting.</small>";
+    } else {
+      el("nexus-family-members").replaceChildren();
+      el("nexus-family-applications").replaceChildren();
+    }
+    el("nexus-family-list").innerHTML = (data.families || []).map((family) => {
+      const own = membership && membership.id === family.id;
+      const application = (data.myApplications || []).find((item) => item.family_id === family.id);
+      const status = own ? "Your family" : application?.status === "pending" ? "Request pending" : application?.status === "approved" ? "Joined" : "Open";
+      const disabled = Boolean(membership) || own || application?.status === "pending" || application?.status === "approved";
+      const action = own ? "Your family" : application?.status === "pending" ? "Request pending" : application?.status === "approved" ? "Joined" : "Request to join";
+      return '<article class="nexus-family-card"><div class="nexus-faction-card-top"><div><div class="nexus-faction-type">[' + escapeText(family.tag) + ']</div><h3>' + escapeText(family.name) + '</h3></div><span class="nexus-faction-status">' + status + '</span></div><p>' + escapeText(family.description || "A NEXUS City family.") + '</p><p>Leader: ' + escapeText(family.owner_name) + ' · Members: ' + Number(family.member_count || 0) + '</p><button type="button" data-family-apply="' + escapeText(family.id) + '"' + (disabled ? " disabled" : "") + '>' + action + '</button></article>';
+    }).join("") || "<small>No families have been created yet. Visit Government House to register the first one.</small>";
+  }
+
+  function openFamilies(atRegistrar = false) {
+    familyRegistrarMode = Boolean(atRegistrar);
+    hud.querySelectorAll(".nexus-hud-panel").forEach((panel) => panel.classList.remove("open"));
+    el("nexus-families-panel").classList.add("open");
+    loadFamilies().catch((error) => { el("nexus-family-feedback").textContent = error.message; });
+  }
+
+  async function loadOrganizationWork() {
+    const status = el("nexus-org-work-status");
+    try {
+      const data = await api("/organization-work");
+      status.textContent = data.activeWork
+        ? "Organization shift active · " + data.activeWork.elapsedSeconds + "/" + data.activeWork.minSeconds + " seconds · Reward " + Number(data.reward).toLocaleString() + " Dollar + " + data.xp + " XP"
+        : data.organization.name + " · " + Number(data.reward).toLocaleString() + " Dollar + " + data.xp + " XP after a 60-second shift.";
+      el("nexus-org-work-start").disabled = Boolean(data.activeWork);
+      el("nexus-org-work-complete").disabled = !data.activeWork || data.activeWork.elapsedSeconds < data.activeWork.minSeconds;
+    } catch (error) {
+      status.textContent = error.message;
+      el("nexus-org-work-start").disabled = true;
+      el("nexus-org-work-complete").disabled = true;
+    }
+  }
+
+  async function loadMainAdmin() {
+    if (!profile?.user?.isMainAdmin) return;
+    const [accounts, families] = await Promise.all([api("/admin/accounts"), api("/admin/families")]);
+    el("nexus-admin-accounts").innerHTML = (accounts.accounts || []).map((account) =>
+      '<article class="nexus-admin-account" data-admin-character="' + escapeText(account.character_id) + '"><strong>' + escapeText(account.character_name) + ' · ' + escapeText(account.username) + '</strong><p>Wallet: ' + Number(account.cash).toLocaleString() + ' Dollar · Bank: ' + Number(account.bank).toLocaleString() + ' Dollar · Level ' + Number(account.level) + '</p><div class="nexus-admin-actions"><input type="number" step="1" data-admin-amount placeholder="Amount (+/-)"><select data-admin-wallet><option value="cash">Wallet</option><option value="bank">Bank</option></select></div><input type="text" data-admin-reason maxlength="120" placeholder="Reason for adjustment"><button type="button" data-admin-adjust>Apply money adjustment</button></article>'
+    ).join("") || "<small>No player accounts yet.</small>";
+    el("nexus-admin-families").innerHTML = (families.families || []).map((family) =>
+      '<article class="nexus-admin-account"><strong>[' + escapeText(family.tag) + '] ' + escapeText(family.name) + '</strong><p>Owner: ' + escapeText(family.owner_name) + ' · Members: ' + Number(family.member_count || 0) + '</p><button type="button" class="secondary" data-admin-delete-family="' + escapeText(family.id) + '">Delete family</button></article>'
+    ).join("") || "<small>No families have been created.</small>";
+  }
 
   const GAME_CACHE_NAME = "nexus-rp-game-assets-v1";
   let gameManifest = null;
@@ -732,6 +807,89 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     try { await api("/jobs/cancel", { method: "POST", body: "{}" }); await loadJobs(); }
     catch (error) { el("nexus-job-status").textContent = error.message; }
   });
+  el("nexus-org-work-start").addEventListener("click", async () => {
+    try { await api("/organization-work/start", { method: "POST", body: "{}" }); await loadOrganizationWork(); }
+    catch (error) { el("nexus-org-work-status").textContent = error.message; }
+  });
+  el("nexus-org-work-complete").addEventListener("click", async () => {
+    try {
+      const result = await api("/organization-work/complete", { method: "POST", body: "{}" });
+      profile = result.profile; setMeta();
+      el("nexus-org-work-status").textContent = "Shift paid: " + Number(result.payout).toLocaleString() + " Dollar · +" + result.xp + " XP";
+      await loadOrganizationWork();
+    } catch (error) { el("nexus-org-work-status").textContent = error.message; }
+  });
+
+  el("nexus-family-create").addEventListener("click", async () => {
+    const button = el("nexus-family-create"); button.disabled = true;
+    el("nexus-family-feedback").textContent = "Registering family at Government House…";
+    try {
+      const result = await api("/families/create", { method: "POST", body: JSON.stringify({
+        name: el("nexus-family-name").value,
+        tag: el("nexus-family-tag").value,
+        description: el("nexus-family-description").value
+      }) });
+      profile = result.profile; setMeta();
+      el("nexus-family-name").value = ""; el("nexus-family-tag").value = ""; el("nexus-family-description").value = "";
+      familyRegistrarMode = false;
+      el("nexus-family-feedback").textContent = "Family created. 5,000,000 Dollar has been paid from your wallet.";
+      await loadFamilies();
+    } catch (error) { el("nexus-family-feedback").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  el("nexus-family-leave").addEventListener("click", async () => {
+    if (!window.confirm("Leave this family? If you are the owner, leadership transfers to the longest-serving member. An owner with no other members dissolves the family.")) return;
+    try {
+      await api("/families/leave", { method: "POST", body: "{}" });
+      el("nexus-family-feedback").textContent = "You have left the family.";
+      await loadFamilies();
+    } catch (error) { el("nexus-family-feedback").textContent = error.message; }
+  });
+  el("nexus-family-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-family-apply]");
+    if (!button || button.disabled) return;
+    const note = window.prompt("Write a short introduction for the family owner (at least 8 characters).");
+    if (!note) return;
+    button.disabled = true;
+    try {
+      await api("/families/" + encodeURIComponent(button.dataset.familyApply) + "/apply", { method: "POST", body: JSON.stringify({ note }) });
+      el("nexus-family-feedback").textContent = "Join request sent to the family owner.";
+      await loadFamilies();
+    } catch (error) { el("nexus-family-feedback").textContent = error.message; button.disabled = false; }
+  });
+  el("nexus-family-applications").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-family-review]");
+    if (!button) return;
+    button.disabled = true;
+    try {
+      await api("/families/" + encodeURIComponent(button.dataset.familyId) + "/applications/" + encodeURIComponent(button.dataset.familyReview) + "/review", { method: "POST", body: JSON.stringify({ decision: button.dataset.decision }) });
+      await loadFamilies();
+    } catch (error) { el("nexus-family-feedback").textContent = error.message; button.disabled = false; }
+  });
+  el("nexus-admin-accounts").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-admin-adjust]");
+    if (!button) return;
+    const row = button.closest("[data-admin-character]");
+    const amount = Number(row.querySelector("[data-admin-amount]").value);
+    const wallet = row.querySelector("[data-admin-wallet]").value;
+    const reason = row.querySelector("[data-admin-reason]").value.trim() || "Main Admin adjustment";
+    button.disabled = true;
+    try {
+      const result = await api("/admin/accounts/" + encodeURIComponent(row.dataset.adminCharacter) + "/money", { method: "POST", body: JSON.stringify({ amount, wallet, reason }) });
+      el("nexus-admin-feedback").textContent = "Updated " + result.character.name + " · " + Number(result.balance).toLocaleString() + " Dollar in " + result.wallet + ".";
+      await loadMainAdmin();
+    } catch (error) { el("nexus-admin-feedback").textContent = error.message; button.disabled = false; }
+  });
+  el("nexus-admin-families").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-admin-delete-family]");
+    if (!button || !window.confirm("Delete this family and all its membership and join requests?")) return;
+    button.disabled = true;
+    try {
+      await api("/admin/families/" + encodeURIComponent(button.dataset.adminDeleteFamily), { method: "DELETE" });
+      el("nexus-admin-feedback").textContent = "Family deleted.";
+      await loadMainAdmin();
+    } catch (error) { el("nexus-admin-feedback").textContent = error.message; button.disabled = false; }
+  });
   el("nexus-faction-list").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-faction-apply]");
     if (!button || button.disabled) return;
@@ -757,6 +915,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const panel = el("nexus-" + button.dataset.panel + "-panel");
     panel.classList.toggle("open");
     if (button.dataset.panel === "factions" && panel.classList.contains("open")) loadFactions().catch((error) => { el("nexus-faction-feedback").textContent = error.message; });
+    if (button.dataset.panel === "families" && panel.classList.contains("open")) { familyRegistrarMode = false; loadFamilies().catch((error) => { el("nexus-family-feedback").textContent = error.message; }); }
+    if (button.dataset.panel === "main-admin" && panel.classList.contains("open")) loadMainAdmin().catch((error) => { el("nexus-admin-feedback").textContent = error.message; });
   }));
   el("nexus-chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -843,6 +1003,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
 
   return {
     update,
+    openFamilies,
     dispose() {
       disposed = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
