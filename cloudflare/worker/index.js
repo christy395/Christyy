@@ -239,8 +239,18 @@ async function api(req,env,url){
     if(!uid)return fail(401,"Please sign in again.");
     const b=await bodyJson(req),name=String(b.name||"").trim().replace(/\s+/g," ");
     if(!validName(name))return fail(400,"Character name must be 2–24 letters and spaces.");
+    const existingCharacter=await env.DB.prepare("SELECT id FROM nexus_characters WHERE user_id=?").bind(uid).first();
+    if(existingCharacter)return fail(409,"This account already has a character.");
+    const existingName=await env.DB.prepare("SELECT id FROM nexus_characters WHERE name_key=?").bind(name.toLowerCase()).first();
+    if(existingName)return fail(409,"That character name is already taken. Please choose another.");
     try{await env.DB.prepare("INSERT INTO nexus_characters(id,user_id,name,name_key) VALUES(?,?,?,?)").bind(crypto.randomUUID(),uid,name,name.toLowerCase()).run();}
-    catch{return fail(409,"A character already exists for this account, or that name is taken.");}
+    catch(error){
+      const reason=String(error?.message||error);
+      if(/UNIQUE constraint failed:\\s*nexus_characters\\.name_key\\b/i.test(reason))return fail(409,"That character name is already taken. Please choose another.");
+      if(/UNIQUE constraint failed:\\s*nexus_characters\\.user_id\\b/i.test(reason))return fail(409,"This account already has a character.");
+      console.error("NEXUS RP character creation failed:",reason);
+      throw error;
+    }
     return respond(await profile(env,uid),201);
   }
   if(path==="/api/jobs"&&method==="GET"){
