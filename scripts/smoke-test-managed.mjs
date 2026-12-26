@@ -1,0 +1,104 @@
+const API = (process.env.NEXUS_API_URL || "https://nexus-rp-api.christygijo82.workers.dev").replace(/\/$/, "");
+const WS_URL = API.replace(/^https:/, "wss:").replace(/^http:/, "ws:") + "/realtime";
+const suffix = crypto.randomUUID().replaceAll("-", "").slice(0, 10);
+
+async function api(path, method = "GET", data, token) {
+  const response = await fetch(API + path, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+    ...(data === undefined ? {} : { body: JSON.stringify(data) })
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(path + " returned " + response.status + ": " + (body.error || "unknown error"));
+  return body;
+}
+
+function connect(token) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(WS_URL);
+    const queue = [];
+    const waiters = [];
+    const deliver = (packet) => {
+      const index = waiters.findIndex((w) => w.test(packet));
+      if (index >= 0) {
+        const waiter = waiters.splice(index, 1)[0];
+        clearTimeout(waiter.timer);
+        waiter.resolve(packet);
+      } else queue.push(packet);
+    };
+    ws.waitFor = (test, timeout = 12000) => {
+      const index = queue.findIndex(test);
+      if (index >= 0) return Promise.resolve(queue.splice(index, 1)[0]);
+      return new Promise((res, rej) => {
+        const waiter = { test, resolve: res, reject: rej };
+        waiter.timer = setTimeout(() => {
+          const i = waiters.indexOf(waiter);
+          if (i >= 0) waiters.splice(i, 1);
+          rej(new Error("Timed out waiting for city WebSocket packet."));
+        }, timeout);
+        waiters.push(waiter);
+      });
+    };
+    ws.addEventListener("message", (event) => {
+      try { deliver(JSON.parse(String(event.data))); } catch {}
+    });
+    ws.addEventListener("error", () => reject(new Error("City WebSocket connection failed.")));
+    ws.addEventListener("close", (event) => {
+      for (const w of waiters.splice(0)) {
+        clearTimeout(w.timer);
+        w.reject(new Error("City WebSocket closed before expected packet: " + event.code));
+      }
+    });
+    ws.addEventListener("open", () => ws.send(JSON.stringify({ type: "auth", token })));
+    ws.waitFor((m) => m.type === "welcome").then((packet) => resolve({ ws, packet }), reject);
+  });
+}
+
+async function newPlayer(label) {
+  const username = "nexus" + label.toLowerCase() + suffix;
+  const password = "SmokeTest-" + crypto.randomUUID();
+  const registered = await api("/api/auth/register", "POST", { username, password });
+  if (!registered.token) throw new Error("Registration did not return a token.");
+  const initial = await api("/api/me", "GET", undefined, registered.token);
+  if (initial.character !== null) throw new Error("New account unexpectedly has a character.");
+  const created = await api("/api/characters", "POST", { name: "Smoke Player " + label }, registered.token);
+  if (created.character?.name !== "Smoke Player " + label) throw new Error("Character save failed.");
+  const factions = await api("/api/factions", "GET", undefined, registered.token);
+  const jobs = await api("/api/jobs", "GET", undefined, registered.token);
+  if (!Array.isArray(factions.factions) || factions.factions.length < 5) throw new Error("Faction catalog is unavailable.");
+  if (!Array.isArray(jobs.jobs) || jobs.jobs.length < 3) throw new Error("Civilian job catalog is unavailable.");
+  return registered.token;
+}
+
+const health = await api("/api/health");
+if (health.ok !== true) throw new Error("Health check failed.");
+const tokenA = await newPlayer("Alpha");
+const tokenB = await newPlayer("Bravo");
+const a = await connect(tokenA);
+const b = await connect(tokenB);
+try {
+  a.ws.send(JSON.stringify({ type: "position", state: { x: 10, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
+  b.ws.send(JSON.stringify({ type: "position", state: { x: 12, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
+  const [snapshotA, snapshotB] = await Promise.all([
+    a.ws.waitFor((m) => m.type === "snapshot" && m.online >= 2),
+    b.ws.waitFor((m) => m.type === "snapshot" && m.online >= 2)
+  ]);
+  if (!snapshotA.players.length || !snapshotB.players.length) throw new Error("Players did not see each other.");
+  const text = "NEXUS-SMOKE-" + suffix;
+  const chatReceived = b.ws.waitFor((m) => m.type === "chat" && m.text === text);
+  a.ws.send(JSON.stringify({ type: "chat", text }));
+  await chatReceived;
+  console.log(JSON.stringify({
+    ok: true,
+    api: "healthy",
+    accountsAndCharacters: "passed",
+    jobsAndFactions: "passed",
+    realtimeTwoPlayerPresence: "passed",
+    crossPlayerChat: "passed",
+    reportedOnline: health.onlinePlayers,
+    configuredCap: health.configuredPlayerLimit
+  }, null, 2));
+} finally {
+  a.ws.close();
+  b.ws.close();
+}

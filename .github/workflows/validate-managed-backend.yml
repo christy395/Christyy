@@ -18,5 +18,9 @@ jobs:
         run: node --check cloudflare/worker/index.js
       - name: Check existing game rules
         run: node --test server/rules.test.js
+      - name: Smoke-test live managed API and multiplayer room
+        env:
+          NEXUS_API_URL: https://nexus-rp-api.christygijo82.workers.dev
+        run: node scripts/smoke-test-managed.mjs
       - name: Check Pages build script syntax
         run: bash -n scripts/build-pages.sh
