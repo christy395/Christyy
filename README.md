@@ -11,7 +11,7 @@ The visual city is based on the open-source [Worldhood](https://github.com/world
 - Traffic, pedestrians, transit, shops and conversations from the Worldhood foundation.
 - Android-friendly touch controls.
 - Installable NEXUS RP PWA. The default Helsinki map, interface, models, textures and fonts are downloaded on first launch and cached on the device.
-- Android APK bundles the game page and Three.js engine locally; the in-app Android WebView renders it without opening Chrome.
+- Android APK bundles the game page, Three.js engine and Helsinki city assets locally; the in-app game runs without opening Chrome or depending on the game website.
 
 ## Managed online services
 
