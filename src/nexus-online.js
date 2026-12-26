@@ -411,7 +411,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     let presentFiles = 0;
     const missing = [];
     for (const asset of manifest.assets) {
-      const cached = await cache.match(asset.url);
+      const cached = await cache.match(asset.cacheUrl || asset.url);
       if (cached && cached.headers.get("x-nexus-asset-hash") === asset.sha256) {
         presentBytes += asset.size;
         presentFiles += 1;
@@ -469,7 +469,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   }
 
   async function downloadOneAsset(cache, asset, signal, activeBytes, onProgress) {
-    const response = await fetch(asset.url, {
+    const response = await fetch(asset.cacheUrl || asset.url, {
       cache: "no-store",
       headers: { "X-Nexus-Asset-Download": "1" },
       signal
@@ -481,7 +481,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       const data = await response.arrayBuffer();
       activeBytes.set(asset.url, data.byteLength);
       onProgress();
-      await cache.put(asset.url, new Response(data, { status: response.status, statusText: response.statusText, headers }));
+      await cache.put(asset.cacheUrl || asset.url, new Response(data, { status: response.status, statusText: response.statusText, headers }));
       return;
     }
     const reader = response.body.getReader();
@@ -506,7 +506,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
         reader.cancel(reason).catch(() => {});
       }
     });
-    await cache.put(asset.url, new Response(stream, {
+    await cache.put(asset.cacheUrl || asset.url, new Response(stream, {
       status: response.status,
       statusText: response.statusText,
       headers
