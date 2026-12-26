@@ -14,6 +14,7 @@ import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -40,6 +41,8 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var reloadButton: Button
     private var currentHost: String? = null
+    private var activeGameUrl: String? = null
+    private var rendererRecoveryCount = 0
 
     private val preferences by lazy {
         getSharedPreferences("nexus-rp-mobile", MODE_PRIVATE)
@@ -340,6 +343,53 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 statusText.text = "NEXUS RP · Connected"
                 reloadButton.visibility = View.VISIBLE
+                rendererRecoveryCount = 0
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView?,
+                detail: RenderProcessGoneDetail?
+            ): Boolean {
+                statusText.text = "Game view stopped · Recovering…"
+                val urlToRestore = activeGameUrl
+                runCatching {
+                    (view?.parent as? ViewGroup)?.removeView(view)
+                    view?.destroy()
+                }
+
+                if (!isFinishing && !isDestroyed && rendererRecoveryCount < 1) {
+                    rendererRecoveryCount++
+                    webView = WebView(this@MainActivity)
+                    configureWebView()
+                    content.addView(
+                        webView, 0,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    if (urlToRestore != null) {
+                        webView.postDelayed({
+                            if (!isFinishing && !isDestroyed) webView.loadUrl(urlToRestore)
+                        }, 350)
+                    } else {
+                        statusText.text = "Game view stopped · Tap SERVER to reconnect"
+                    }
+                } else {
+                    statusText.text = "Game view stopped again · Tap SERVER to reconnect"
+                    reloadButton.visibility = View.GONE
+                }
+                return true
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    statusText.text = "Server error · HTTP ${errorResponse?.statusCode ?: "unknown"}"
+                }
             }
 
             override fun onReceivedError(
@@ -410,6 +460,7 @@ class MainActivity : Activity() {
 
         val uri = Uri.parse(url)
         currentHost = uri.host
+        activeGameUrl = url
         if (save) preferences.edit().putString("game_url", url).apply()
         addressInput.setText(url)
         setupPanel.visibility = View.GONE
