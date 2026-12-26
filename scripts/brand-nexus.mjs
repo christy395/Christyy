@@ -36,6 +36,22 @@ write('src/worldhood-brand.js', brand);
 
 let main = read('src/main.js');
 main = replaceRequired(main,
+  "const renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:true,powerPreference:'high-performance'});",
+  "const nexusMobileMode=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||matchMedia('(max-width: 760px)').matches;\nconst renderer=new THREE.WebGLRenderer({canvas:$('world'),antialias:!nexusMobileMode,powerPreference:nexusMobileMode?'default':'high-performance'});",
+  'mobile-safe WebGL renderer');
+main = replaceRequired(main,
+  "const maxPixelRatio=Math.min(devicePixelRatio,1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.85)});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
+  'mobile render resolution cap');
+main = replaceRequired(main,
+  'renderer.shadowMap.enabled=true;',
+  'renderer.shadowMap.enabled=!nexusMobileMode;',
+  'mobile shadow-map reduction');
+main = replaceRequired(main,
+  "let post=null;try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}",
+  "let post=null;try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}\nif(nexusMobileMode&&post){post.options.ao=false;post.options.bloom=false;}",
+  'mobile post-processing reduction');
+main = replaceRequired(main,
   "import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog} from './person-model.js';",
   "import {PERIOD as PERSON_PERIOD,personLook,flushPeople,loadDogModel,setDogModel,drawLooseDog,createPersonBatch} from './person-model.js';",
   'Family Registrar person model');
