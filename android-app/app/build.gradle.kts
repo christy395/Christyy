@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 val configuredGameUrl = providers.gradleProperty("NEXUS_GAME_URL")
@@ -17,11 +18,16 @@ android {
         applicationId = "com.nexusrp.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.2.6"
+        versionCode = 9
+        versionName = "0.2.7"
         buildConfigField("String", "DEFAULT_GAME_URL", "\"$configuredGameUrl\"")
     }
     buildFeatures { buildConfig = true }
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
