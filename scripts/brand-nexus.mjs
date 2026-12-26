@@ -27,6 +27,15 @@ html = html.replaceAll('<span id="start-label">Let’s explore</span>', '<span i
 html = html.replaceAll('<script defer src="https://morning-report.literate.workers.dev/a.js" data-site="worldhood.org"></script>', '');
 write('index.html', html);
 
+// The bundled Android app has already opened the game after login. Start the
+// city automatically as soon as the Three.js scene reaches its ready state.
+let loading = read('src/loading-screen.js');
+loading = replaceRequired(loading,
+  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;},",
+  "ready(title='Olympia Terminal'){if(failed())return;root.classList.add('ready');root.setAttribute('aria-busy','false');el('boot-title').textContent=title;el('boot-loader').hidden=true;el('boot-launch').hidden=false;el('start-btn').disabled=false;try{if(window.NEXUSAndroid?.isEmbeddedApp?.())requestAnimationFrame(()=>el('start-btn')?.click());}catch{}},",
+  'automatic city entry in the embedded Android app');
+write('src/loading-screen.js', loading);
+
 let brand = read('src/worldhood-brand.js');
 brand = brand.replaceAll('worldhood — ${name}', 'NEXUS RP — ${name}');
 brand = brand.replaceAll('worldhood · ${city.name}', 'NEXUS RP · ${city.name}');
