@@ -71,6 +71,7 @@ jobs:
           APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           unzip -Z1 "$APK" | grep -Fxq "assets/game/index.html"
+          unzip -Z1 "$APK" | grep -Fxq "assets/game/game-assets.json"
           unzip -Z1 "$APK" | grep -Eq "^assets/game/assets/[^/]+\\.js$"
           unzip -Z1 "$APK" | grep -Fxq "assets/game/data/city.pack"
           unzip -Z1 "$APK" | grep -Fxq "assets/game/data/buildings3d-index.json"
