@@ -225,7 +225,8 @@ class MainActivity : android.app.Activity() {
                             .setTitle("Update downloaded")
                             .setMessage("NEXUS RP game files are updated. Restart the game screen to load the new version.")
                             .setPositiveButton("Restart game") { _, _ ->
-                                gameView.loadUrl(GAME_HOME_URL + "?gameUpdate=" + System.currentTimeMillis())
+                                gameView.clearCache(false)
+                            gameView.loadUrl(GAME_HOME_URL + "?gameUpdate=" + System.currentTimeMillis())
                             }
                             .setNegativeButton("Later", null)
                             .show()
