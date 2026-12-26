@@ -45,7 +45,10 @@ function addStyles() {
   if (stylesReady) return;
   const style = document.createElement("style");
   style.textContent = css + (EMBEDDED_ANDROID ? `
-.nexus-auth-card{box-shadow:none}
+.nexus-auth-layer{background:#080d1a}
+.nexus-auth-card{grid-template-columns:1fr;min-height:0;box-shadow:none;border-radius:14px}
+.nexus-auth-story{display:none}
+.nexus-auth-side{background:#101426;padding:20px}
 .nexus-mobile-app-link{display:none!important}
 .nexus-hud{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 ` : "");
@@ -277,10 +280,17 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
     if (token) headers.Authorization = "Bearer " + token;
     let response;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
     try {
-      response = await fetch(API_BASE + path, { ...options, headers });
-    } catch {
+      response = await fetch(API_BASE + path, { ...options, headers, signal: controller.signal });
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        throw new Error("The NEXUS RP server took too long to respond. Check your connection and try again.");
+      }
       throw new Error("Could not reach the NEXUS RP server. Check your internet connection and try again.");
+    } finally {
+      clearTimeout(timeoutId);
     }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
