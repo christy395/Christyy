@@ -84,3 +84,12 @@ The current civilian shift payout is time-gated and server-recorded, but route c
 ## First-run game download and PWA install
 
 The web image generates `game-assets.json` after the Worldhood build. It contains each default Helsinki runtime file's URL, byte size and SHA-256 checksum. The onboarding installer downloads the built UI, map data, building tiles, models, materials and fonts into Cache Storage. It reports the actual bytes and retains successful files when a download is interrupted. New or changed files are fetched on the next setup check. The service worker serves cached game assets first and leaves `/api/` and `/realtime` online requests uncached. HTTPS is required for service workers and home-screen installation. This package is a Progressive Web App, not a signed native APK.
+
+
+## Android APK
+
+The Android wrapper lives in `android-app/`. The workflow `Build NEXUS RP Android APK` compiles a debug-signed APK and uploads it as the `nexus-rp-android-apk` artifact for 30 days. Open the repository's Actions page, select the successful Android build, and download that artifact.
+
+The app is a native Android WebView shell. It requires the public NEXUS RP game website to be deployed over HTTPS; the APK does not contain the game server. On first launch it asks for the HTTPS game-server origin and saves it on the device. To preconfigure the URL in future APK builds, create the repository Actions variable `NEXUS_GAME_URL` with the game's HTTPS origin (for example, `https://game.your-domain.com`, not a path). Without that variable, the app will ask the player for the URL once.
+
+After connecting, the existing NEXUS RP account screen and first-run game installer appear inside the app. The map and game assets are fetched over the internet and stored by the web client. An internet connection is still required for login, multiplayer, chat and other online services. The current workflow produces a debug-signed beta APK for testing, not a Play Store release; a production release needs a managed signing key and end-to-end testing on real Android devices.
