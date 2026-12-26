@@ -24,8 +24,9 @@ replaceExactly(
   "mobile shadow quality"
 );
 replaceExactly(
-  "let post=null;try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}\\nif(nexusMobileMode&&post){post.options.ao=false;post.options.bloom=false;}",
+  "let post=null;try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}",
   "let post=null;if(!nexusMobileMode){try{post=createPostPipeline(renderer);}catch(e){console.warn('Post pipeline unavailable, rendering directly:',e);}}",
+
   "mobile post-processing"
 );
 replaceExactly(
