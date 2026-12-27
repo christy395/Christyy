@@ -44,6 +44,8 @@ const commands = [
     .addStringOption(o => o.setName("message").setDescription("Announcement text").setRequired(true).setMaxLength(1500)),
   new SlashCommandBuilder().setName("maintenance").setDescription("Publish a maintenance announcement")
     .addStringOption(o => o.setName("message").setDescription("Maintenance details").setRequired(true).setMaxLength(1500)),
+  new SlashCommandBuilder().setName("ticket-close").setDescription("Close a NEXUS RP support ticket (staff only)")
+    .addStringOption(o => o.setName("ticket_id").setDescription("Ticket UUID").setRequired(true).setMaxLength(36)),
   new SlashCommandBuilder().setName("help").setDescription("List official NEXUS RP bot commands")
 ].map(x => x.toJSON());
 
@@ -154,7 +156,7 @@ async function handleEvent(event) {
 }
 
 function safeText(value) {
-  return String(value ?? "").replace(/@(everyone|here)/g, "@\u200b$&").slice(0, 1800);
+  return String(value ?? "").replace(/@(everyone|here)/g, "@\u200b$1").slice(0, 1800);
 }
 
 async function pollEvents() {
@@ -241,6 +243,18 @@ client.on("interactionCreate", async interaction => {
       await interaction.reply({ embeds: [baseEmbed("NEXUS RP Updates", items.length
         ? items.map(x => "**" + safeText(x.title) + "**\n" + safeText(x.body)).join("\n\n")
         : "There are no recent announcements.")] });
+    } else if (name === "ticket-close") {
+      if (!isStaff(interaction)) {
+        await interaction.reply({ content: "You do not have permission to close support tickets.", ephemeral: true });
+        return;
+      }
+      const ticketId = interaction.options.getString("ticket_id", true);
+      if (!/^[0-9a-f-]{36}$/i.test(ticketId)) {
+        await interaction.reply({ content: "That ticket ID is not valid.", ephemeral: true });
+        return;
+      }
+      await api("/api/integration/tickets/" + ticketId + "/close", { method: "POST", body: {} });
+      await interaction.reply({ content: "Ticket " + ticketId + " has been closed.", ephemeral: true });
     } else if (name === "announce" || name === "maintenance") {
       if (!isStaff(interaction)) {
         await interaction.reply({ content: "You do not have permission to use this staff command.", ephemeral: true });
@@ -285,15 +299,16 @@ const healthServer = createServer((req, res) => {
   if (req.url !== "/health" && req.url !== "/") {
     res.writeHead(404); res.end("not found"); return;
   }
+  const healthy = client.isReady() && Boolean(lastApiCheck) && !lastApiError;
   const body = JSON.stringify({
-    ok: true,
+    ok: healthy,
     service: "nexus-rp-official-bot",
     discordConnected: client.isReady(),
     readyAt,
     lastApiCheck,
-    apiHealthy: !lastApiError
+    apiHealthy: Boolean(lastApiCheck) && !lastApiError
   });
-  res.writeHead(client.isReady() ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
+  res.writeHead(healthy ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(body);
 });
 healthServer.listen(PORT, "0.0.0.0", () => console.log("NEXUS RP bot health endpoint listening on " + PORT));
