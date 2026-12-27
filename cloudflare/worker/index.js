@@ -623,7 +623,7 @@ export class CityRoom extends DurableObject {
       for(const s of this.ctx.getWebSockets())if(s.deserializeAttachment()?.authenticated&&s.readyState===WebSocket.OPEN){try{s.send(packet);}catch{}}
     }
   }
-  async ensureAlarm(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
+  async ensureAlarm(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+250);}
   async broadcastSnapshot(){
     const entries=this.ctx.getWebSockets().map(socket=>({socket,state:socket.deserializeAttachment()})).filter(x=>x.state?.authenticated&&x.socket.readyState===WebSocket.OPEN);
     const players=entries.map(x=>x.state.player);
@@ -635,7 +635,7 @@ export class CityRoom extends DurableObject {
   }
   async alarm(){
     await this.broadcastSnapshot();
-    if(await this.getOnlineCount())await this.ctx.storage.setAlarm(Date.now()+100);
+    if(await this.getOnlineCount())await this.ctx.storage.setAlarm(Date.now()+250);
     else await this.ctx.storage.deleteAlarm();
   }
   async webSocketClose(){
