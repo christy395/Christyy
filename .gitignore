@@ -6,6 +6,7 @@ server/node_modules/
 vendor/openrp/node_modules/
 dist/
 dist-openrp/
+.openrp-staging-build/
 *.log
 .DS_Store
 
