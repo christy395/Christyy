@@ -396,9 +396,23 @@ export function createNexusOnline({ scene, getActor, getMode }) {
   }
   async function reconcileRemotes(players) {
     const ownId = profile?.character?.id;
+    const actor = getActor?.();
+    const hasLocalPosition = Number.isFinite(actor?.x) && Number.isFinite(actor?.z);
+    const mobile = (navigator.maxTouchPoints || 0) > 0 || matchMedia("(max-width: 760px)").matches;
+    const maxRemotes = mobile ? 5 : 32;
+    const maxDistance = mobile ? 220 : 600;
+    const selected = (Array.isArray(players) ? players : [])
+      .filter((player) => player?.id && player.id !== ownId)
+      .map((player) => ({
+        player,
+        distance: hasLocalPosition ? Math.hypot(player.x - actor.x, player.z - actor.z) : 0
+      }))
+      .filter((entry) => !hasLocalPosition || entry.distance <= maxDistance)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, maxRemotes);
     const seen = new Set();
-    for (const player of players) {
-      if (!player?.id || player.id === ownId) continue;
+    for (const entry of selected) {
+      const player = entry.player;
       seen.add(player.id);
       let remote = remotes.get(player.id);
       if (!remote) {
@@ -1120,7 +1134,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
 
     if (state?.active && token && socket?.readyState === WebSocket.OPEN && state.actor) {
       const now = performance.now();
-      if (now - lastSend >= 100) {
+      if (now - lastSend >= 200) {
         lastSend = now;
         const actor = state.actor;
         socket.send(JSON.stringify({

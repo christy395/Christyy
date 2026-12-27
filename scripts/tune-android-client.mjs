@@ -15,7 +15,7 @@ function replaceExactly(before, after, label) {
 // skip the expensive post pipeline for mobile clients to reduce GPU/CPU load.
 replaceExactly(
   "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
-  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?42:18,relax:nexusMobileMode?38:13});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.6:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.4:.75),target:nexusMobileMode?38:18,relax:nexusMobileMode?34:13});",
   "mobile adaptive resolution"
 );
 replaceExactly(
@@ -76,6 +76,25 @@ replaceExactly(
   "if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\n const cpu2=performance.now();lastCpuMs=cpu2-cpu0;",
   "const nexusRenderStartedAt=performance.now();if(!skipRender){if(post)post.render(scene,camera);else renderer.render(scene,camera);} /* ?fixed: __cineFrame(n,false) steps the world without drawing (scripts/cine-check) */\n const cpu2=performance.now();if(nexusMobileMode&&started&&!nexusFirstStartedFrame){nexusFirstStartedFrame=true;const firstFrameRenderMs=cpu2-nexusRenderStartedAt;const tapToFirstFrameMs=nexusStartTapAt?cpu2-nexusStartTapAt:null;const perf={startActionMs:nexusStartActionMs,firstFrameRenderMs,tapToFirstFrameMs};window.__nexusPerf=perf;console.info('[NEXUS RP] start/first-frame timing',perf);}lastCpuMs=cpu2-cpu0;",
   "mobile first-frame timing"
+);
+
+
+// NEXUS RP mobile crowd budget: keep the Helsinki city active without simulating
+// the desktop population on entry-level Android hardware.
+replaceExactly(
+  "mobility=helsinki?new Mobility(correctHarbourLanes(mobilityData),world,{stationCars:16,corridorCars:HARBOUR_CORRIDOR_CARS,corridor:harbourCorridor(world.roads)}):new Mobility(mobilityData,world,city.era===1760?{cars:20,people:320,walkSpawn:130,walkRecycle:220}:city.id==='copenhagen'?{cars:72,people:300,walkSpawn:130,walkRecycle:220}:undefined /* Copenhagen: walkers kept close, so streets in view are not empty */);",
+  "mobility=helsinki?new Mobility(correctHarbourLanes(mobilityData),world,touchScreen?{cars:20,people:36,stationCars:5,corridorCars:8,corridor:harbourCorridor(world.roads)}:{stationCars:16,corridorCars:HARBOUR_CORRIDOR_CARS,corridor:harbourCorridor(world.roads)}):new Mobility(mobilityData,world,city.era===1760?{cars:20,people:320,walkSpawn:130,walkRecycle:220}:city.id==='copenhagen'?{cars:72,people:300,walkSpawn:130,walkRecycle:220}:undefined /* Copenhagen: walkers kept close, so streets in view are not empty */);",
+  "mobile Helsinki traffic and pedestrian budget"
+);
+replaceExactly(
+  "cyclists=city.id==='copenhagen'?new CityCyclists(mobility.roads,world,64):new Cyclists(data);",
+  "cyclists=city.id==='copenhagen'?new CityCyclists(mobility.roads,world,64):new Cyclists(data,touchScreen?3:8);",
+  "mobile cyclist count"
+);
+replaceExactly(
+  "npcScooters=new ScooterRiders(mobility.walks,world,city.id.startsWith('copenhagen')?{count:0}:undefined);",
+  "npcScooters=new ScooterRiders(mobility.walks,world,city.id.startsWith('copenhagen')?{count:0}:touchScreen?{count:2}:undefined);",
+  "mobile scooter count"
 );
 
 await writeFile(path, source);
