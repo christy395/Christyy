@@ -1,46 +1,59 @@
-# NEXUS RP deployment
+# NEXUS RP server deployment
 
-## Correct hosting model
+## Target hosting: a real Linux VPS
 
-The selected NEXUS RP client is built from the pinned OpenRP source in `vendor/openrp`. Its live game server is **not** a FiveM, Minecraft, SA-MP, or generic UDP game-server binary.
+The requested target is a conventional always-on Linux VPS with a public IPv4 address, full root access and persistent NVMe storage. NEXUS RP should run as a server process on that machine, with the web client and gameplay API/WebSocket endpoints served from the same secure origin.
 
-OpenRP's hosting model is one Cloudflare Worker with Workers Static Assets and one SQLite-backed `World` Durable Object. The Worker serves the game website, API, and WebSocket endpoints; the Durable Object owns the authoritative shared world and simulation. It does not require a separate Node VPS, Docker container, D1 database, or external game-server panel.
+## Current backend compatibility blocker
 
-Therefore the first NEXUS RP staging host is Cloudflare itself. Do not rent an unrelated game-server plan for this build. The existing `nexus-rp-api` Worker and its `CityRoom` Durable Object remain untouched; the new worker is named `nexus-rp-staging` and gets a separate `World` Durable Object.
+The pinned OpenRP source is currently Cloudflare-specific. Its server/worker.ts defines a World Durable Object and uses Cloudflare Worker request handling, Durable Object SQLite storage, alarms and WebSocket APIs. The official OpenRP hosting guide documents Cloudflare deployment; it does not provide a production Node.js/VPS server.
 
-## Deploy staging
+Do not upload the current source to a generic VPS and expect it to run. Before a public VPS launch, NEXUS RP needs a native Node.js server adapter that preserves the existing game logic and replaces:
+- the Cloudflare Worker HTTP entry point with a Node.js HTTP server;
+- the World Durable Object lifecycle with a persistent server-side world process;
+- Durable Object SQLite storage and alarms with persistent VPS storage and scheduled maintenance;
+- Cloudflare WebSocket acceptance with a Node WebSocket server for gameplay and voice.
 
-The GitHub Actions workflow `.github/workflows/deploy-openrp-staging.yml` manually builds and deploys the pinned OpenRP source and NEXUS-branded assets to the separate staging Worker. It does not deploy on every code push.
+The client should then use the VPS origin for both HTTP APIs and secure WebSockets. The VPS must also have TLS, firewall rules, process supervision, persistent data storage, backups and monitoring.
 
-Before running it, add these GitHub repository Actions secrets:
+## Initial VPS specification
 
-- `CLOUDFLARE_API_TOKEN`: an account-scoped Cloudflare API token.
-- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID.
+- Ubuntu 24.04 LTS
+- 4 vCPU with strong single-core performance
+- 8 GB RAM
+- 80 GB or more NVMe
+- 1 Gbps network port and dedicated public IPv4
+- Unrestricted WebSocket support and a clearly stated monthly traffic allowance
+- DDoS filtering and backup/restore support
 
-The first deployment creates a new Worker, so Cloudflare currently requires Workers **Admin** access at the account's Workers product scope. After the Worker exists, reduce the CI token to Workers **Editor** access scoped to `nexus-rp-staging` where supported. Never put the token in source code, commit history, a workflow file, or a chat message.
+This is an initial private-test size, not a promise of 500 concurrent players. The current game loop runs at 30 Hz with 15 Hz snapshots. Capacity must be established with measured CPU, memory, network, tick delay, persistence and reconnect tests.
 
-Then open the repository's **Actions** tab, select **Deploy NEXUS RP staging to Cloudflare**, and choose **Run workflow** on this branch. The workflow runs the existing build/type checks/tests, deploys the Worker, and checks its `/health` endpoint.
+## India server candidates
 
-Expected staging address for the connected Cloudflare workers.dev account:
+### INServers Mumbai
 
-`https://nexus-rp-staging.christygijo82.workers.dev`
+The provider advertises its IN-PRO KVM VPS at 4 vCore, 8 GB RAM, 80 GB NVMe, 1 Gbps, static IPv4 and DDoS protection for ₹1,800/month plus GST. Its page says backups are a paid add-on and availability must be confirmed with its team. Before ordering, request a test IP and confirm monthly traffic limits, backup costs, refund terms and support response times.
 
-The workflow only deploys the Worker if the two GitHub secrets are present. The website and game APIs use the same origin, so the staging configuration keeps the allowed-origin list empty and relies on the Worker's same-origin check. A custom domain or a separate website origin must be explicitly added to `ALLOWED_ORIGINS` before use.
+Official plan: https://inservers.com/mumbai-vps-india
 
-## Private operator secrets
+### DigitalOcean Bangalore
 
-The game can be tested without operator secrets, but owner moderation and analytics access should be configured before a public launch. Generate high-entropy values privately, then add them to the Worker as Cloudflare secrets named `ADMIN_TOKEN` and `ANALYTICS_READ_TOKEN`. Do not commit them or send them in chat. Keep `SERVER_PASSWORD` unset only when the staging world is intentionally open to testers.
+DigitalOcean lists BLR1 (Bangalore) as an available datacenter. Its published Basic Droplet plan with 4 vCPU, 8 GiB RAM, 160 GiB SSD and 5,000 GiB transfer is US$48/month. Basic Droplets use shared CPU, so benchmark the server loop before relying on it. DigitalOcean offers dedicated-CPU plans at a higher price.
 
-## Android status
+Regions: https://docs.digitalocean.com/platform/regional-availability/
+Pricing: https://www.digitalocean.com/pricing/droplets
 
-The current Android wrapper still loads local files from `appassets.androidplatform.net`. Its API and WebSocket requests need a secure remote service-origin bridge. The staging workflow deploys the web client and Worker; it does not create a working Android APK. Android online play must be fixed and tested separately after the web staging deployment passes.
+Use monthly billing for initial tests. Do not prepay annually until the server is tested from the actual player networks.
 
-## Capacity and release gate
+## Release gates
 
-OpenRP routes the entire shared city to one authoritative Durable Object. There is no configured player-slot cap, but that does **not** prove that 500 players can play simultaneously. The server runs a 30 Hz simulation and 15 Hz snapshots; CPU, persistence, WebSocket fan-out, voice, and Cloudflare usage limits determine real capacity. Start with a small private test, measure real Worker/DO metrics and latency, and increase access gradually. Do not advertise 500 concurrent slots until a realistic load test demonstrates it.
+1. Implement and test the Node.js backend adapter on a private VPS.
+2. Verify world saves survive process restarts and host reboots.
+3. Test multiple Android devices and browsers in the same world, including reconnects.
+4. Run controlled load tests and measure server resource usage.
+5. Set up backups, firewall rules, TLS, DDoS filtering and monitoring.
+6. Only then announce a reopening or a player-capacity figure.
 
-A successful CI build or `/health` response confirms deployment health, not multiplayer correctness or 500-player capacity. Test multiple browsers/devices in the same world, reconnects, mobile performance, and moderation before announcing a reopening.
+## Legacy backend
 
-## Legacy configuration
-
-The old `cloudflare/worker` and D1/CityRoom code remains for reference and prior data. It is not the new OpenRP multiplayer backend. Do not point the OpenRP client at it or migrate its Durable Object namespace into the new Worker without a separately reviewed data-migration plan.
+The existing nexus-rp-api / D1 / CityRoom backend is a separate legacy service. It is not compatible with the OpenRP world protocol and must not be overwritten or used as a shortcut for the VPS migration.
