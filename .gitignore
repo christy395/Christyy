@@ -3,7 +3,9 @@
 !.env.example
 node_modules/
 server/node_modules/
+vendor/openrp/node_modules/
 dist/
+dist-openrp/
 *.log
 .DS_Store
 

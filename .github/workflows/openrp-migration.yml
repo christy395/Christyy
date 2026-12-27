@@ -1,0 +1,52 @@
+name: Build NEXUS RP OpenRP web client
+on:
+  push:
+    branches: [main, "fix/nexus-mobile-family-admin-20261227"]
+    paths:
+      - "vendor/openrp"
+      - ".gitmodules"
+      - "scripts/prepare-openrp-mobile.mjs"
+      - "scripts/build-openrp-migration.sh"
+      - ".github/workflows/openrp-migration.yml"
+      - "README.md"
+      - "MIGRATION_OPENRP.md"
+      - "THIRD_PARTY_NOTICES.md"
+  pull_request:
+    branches: [main]
+    paths:
+      - "vendor/openrp"
+      - ".gitmodules"
+      - "scripts/prepare-openrp-mobile.mjs"
+      - "scripts/build-openrp-migration.sh"
+      - ".github/workflows/openrp-migration.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nexus-openrp-web-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  openrp-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NEXUS RP repository
+        uses: actions/checkout@v6
+        with:
+          submodules: false
+      - name: Fetch only the OpenRP submodule
+        run: git submodule update --init vendor/openrp
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          cache: npm
+          cache-dependency-path: vendor/openrp/package-lock.json
+      - name: Build and validate NEXUS RP OpenRP client
+        run: bash scripts/build-openrp-migration.sh
+      - name: Upload staged web client
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-rp-openrp-web
+          path: dist-openrp/
+          if-no-files-found: error
+          retention-days: 14

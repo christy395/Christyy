@@ -1,55 +1,40 @@
 # NEXUS RP
 
-**NEXUS RP is an experimental online 3D roleplay game for Android and the web.**
+**NEXUS RP is an experimental multiplayer city roleplay project for Android and the web.**
 
-The visual city is based on the open-source [Worldhood](https://github.com/worldhood/worldhood) Three.js city project. NEXUS RP adds account onboarding, saved characters, live player positions, city chat, starter civilian jobs and organization applications.
+## Game client
 
-## Current game foundation
+The only game source selected for the new client is [OpenRP](https://github.com/DevanMetz/openrp), pinned as a Git submodule at `vendor/openrp`. Worldhood has been removed from this branch. The OpenRP upstream checkout is kept unmodified; NEXUS-specific changes are applied to a temporary build copy.
 
-- Browser-based 3D city built with Three.js.
-- Driving, walking, bicycle and scooter travel.
-- Traffic, pedestrians, transit, shops and conversations from the Worldhood foundation.
-- Android-friendly touch controls.
-- Installable NEXUS RP PWA. The default Helsinki map, interface, models, textures and fonts are downloaded on first launch and cached on the device.
-- Android APK bundles the game page, Three.js engine and Helsinki city assets locally; the in-app game runs without opening Chrome or depending on the game website.
+The NEXUS build adds:
+- Guest-only entry UI. Account-registration and sign-in panels are removed from the game interface.
+- On-screen touch movement, camera-look, jump, run, use, chat and menu controls for touch devices.
+- A mobile graphics preset with reduced render resolution, no mobile antialiasing, disabled mobile shadow maps, and less animated fountain work in Low quality mode.
+- NEXUS RP branding in the generated web build.
 
-## Managed online services
+## Build the web client
 
-The deployment target uses Cloudflare-managed infrastructure instead of a dedicated VPS:
+Requirements: Git with submodule support, Node.js 24, and npm.
 
-- **Cloudflare Pages** serves static game and PWA files.
-- **Cloudflare Workers** handles account and game APIs.
-- **Cloudflare D1** stores accounts, characters, jobs, wallet ledger and organization data.
-- **Cloudflare Durable Objects** coordinate the shared city WebSocket room and live player positions/chat.
+```sh
+git submodule update --init vendor/openrp
+bash scripts/build-openrp-migration.sh
+```
 
-The 3D client renders on each player's device; the managed backend handles identity, persistent records and realtime coordination. No PostgreSQL container or always-running Node.js game API is required for this target deployment.
+The generated static site is written to `dist-openrp/`. The build validates the pinned OpenRP source with its upstream type checks, test suite, production smoke checks and Wrangler dry-run before producing the NEXUS-branded client.
 
-## Online roleplay systems
+## Important integration status
 
-- Account registration and sign-in.
-- One saved character per account.
-- Password hashing (100,000 PBKDF2-SHA-256 iterations, the current hosted Workers ceiling) and signed seven-day login tokens.
-- Beta-only authentication: before a broad public launch, move passwords to a managed identity provider or a runtime supporting a stronger password-hashing work factor.
-- Persistent character wallet, bank balance, level and XP.
-- Shared online player positions with remote character and vehicle rendering.
-- Shared city text chat.
-- Starter civilian shifts: taxi, parcel courier, bus driver, roadside mechanic, shop assistant and cycle courier.
-- Organization register with City Hall, Metro Police, Federal Investigation Bureau, National Guard, Fire & Rescue, Emergency Medical Service, City Transit, Nexus News and fictional Independent Crews.
-- Staff-reviewed faction applications. Staff access is controlled by the Worker `ADMIN_USERNAMES` setting.
-- WebSocket realtime connection with a configurable online connection cap.
+This branch is a migration build, not a live deployment. OpenRP has its own Worker, Durable Object (`World`), account/session behavior and WebSocket protocol. Those are not compatible with the legacy NEXUS `CityRoom`/D1 service. Do not point OpenRP at the legacy NEXUS Worker or overwrite its Durable Object migration history.
 
-Civilian shifts are time-gated but do not yet verify completion of a physical route or task. Route objectives, job vehicles, faction-specific uniforms, duty tools, rank progression, missions, full moderation, housing, owned vehicle persistence, inventory, businesses and voice chat are future work.
+The existing Android wrapper loads local assets from `appassets.androidplatform.net`. OpenRP's API and WebSocket requests currently use the page's own origin, so a secure remote service-origin bridge and a dedicated OpenRP Worker deployment are still required before a new Android APK can work online. The Worldhood-based Android APK pipeline has therefore been removed rather than producing a broken package.
 
-## Android app
+The mobile settings reduce GPU work, but no numerical FPS improvement has been measured on physical devices yet. The project does not claim 500 concurrent players; capacity needs load testing against the selected Worker deployment.
 
-The Android APK bundles the game interface and Three.js engine. It runs inside an embedded Android WebView using a secure local app origin; it does not open Chrome or load the hosted game webpage. Large city data and optional models are fetched directly from the configured static asset origin when needed. Accounts, saved characters, realtime multiplayer, chat and other online services still require an internet connection. This is an embedded web-rendered game client, not a full native Kotlin rewrite of the 3D renderer.
+## Legacy backend
 
-The GitHub Actions workflow `Build NEXUS RP Android APK` produces a debug-signed testing APK and publishes it to the `android-latest` prerelease. It is not a Play Store release.
+The existing `cloudflare/worker` and D1/CityRoom code is retained for data/reference and previous NEXUS features. It is not the multiplayer backend for the OpenRP client. Migrate or bridge services only after a separate staging deployment and compatibility tests.
 
-## Deployment and capacity
+## License and attribution
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for Cloudflare setup and verification.
-
-The initial online limit is 200 connections, but this is a **connection cap, not a verified capacity guarantee**. Durable Objects coordinate each city room through a single logical authority. Load test actual concurrent clients before announcing any supported player capacity or public launch.
-
-This is an experimental roleplay prototype, not a finished production MMO. It does not use FiveM or Unreal Engine 5, and no GTA V installation is required.
+OpenRP is distributed under the MIT License. See `THIRD_PARTY_NOTICES.md`; the build includes the upstream license as `OPENRP-LICENSE.txt`.

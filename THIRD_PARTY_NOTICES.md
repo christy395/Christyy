@@ -1,15 +1,16 @@
 # Third-party notices
 
-## Worldhood
+## OpenRP
 
-- Project: https://github.com/worldhood/worldhood
-- Pinned commit: `04d55256545ed3498ad893a203df2cdb1a0dac78`
+- Project: https://github.com/DevanMetz/openrp
+- Pinned commit: `c2029f087d2cfb69eb9950ce3c8e14a22f499e55`
 - License: MIT
-- Upstream license file: `worldhood/LICENSE`
-- Upstream notices and asset/data credits: `worldhood/NOTICE.md` and the source project's documentation.
+- The web build includes the upstream license at `OPENRP-LICENSE.txt`.
 
-The upstream Worldhood repository and its license/notice files are kept separate as a Git submodule. When distributing a built client, include the upstream MIT license and preserve all applicable source, city-data, imagery, model, font, and other asset attributions contained in the upstream project. The MIT license for the code does not automatically replace the individual terms of third-party city data or assets.
+OpenRP is retained as a Git submodule in `vendor/openrp`. NEXUS-specific display, guest-only entry, mobile controls and graphics settings are applied to an extracted temporary copy during the build. The upstream repository is not modified.
+
+Preserve this copyright and permission notice in distributions. The MIT license applies to the upstream code; check separate third-party notices and dependencies for their own terms.
 
 ## NEXUS RP integration
 
-The NEXUS RP branding script, deployment files, and integration documentation in this repository are maintained separately from the upstream project.
+The build scripts, Android wrapper, documentation and NEXUS-specific integration code in this repository are maintained separately from OpenRP.
