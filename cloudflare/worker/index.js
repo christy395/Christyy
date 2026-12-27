@@ -219,6 +219,7 @@ function serviceAuthorized(req,env){
 async function queueBotEvent(env,type,payload){
   await env.DB.prepare("INSERT INTO nexus_bot_events(event_type,payload_json) VALUES(?,?)")
     .bind(type,JSON.stringify(payload)).run();
+  await env.DB.prepare("DELETE FROM nexus_bot_events WHERE delivered_at IS NOT NULL AND delivered_at < datetime('now','-30 days')").run();
 }
 function cleanText(value,max){
   return String(value||"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,max);
@@ -336,6 +337,7 @@ async function api(req,env,url){
     const subject=cleanText(b.subject,100),body=cleanText(b.body,1500),target=cleanText(b.targetName,40);
     if(!subject||body.length<8)return fail(400,"Enter a subject and at least 8 characters of detail.");
     if(type==="player-report"&&!target)return fail(400,"Enter the reported character name.");
+    if(!await rateLimit(req,env,"support:"+uid))return fail(429,"Too many support submissions. Please try again later.");
     const id=crypto.randomUUID();
     await env.DB.prepare("INSERT INTO nexus_support_tickets(id,source,character_id,reporter_name,target_name,type,subject,body) VALUES(?,'game',?,?,?,?,?,?)").bind(id,p.character.id,p.character.name,target,type,subject,body).run();
     await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:p.character.name,targetName:target,source:"game"}});
@@ -355,6 +357,7 @@ async function api(req,env,url){
     if(isMessages&&method==="POST"){
       const b=await bodyJson(req),body=cleanText(b.body,1500);
       if(body.length<1)return fail(400,"Enter a message.");
+      if(!await rateLimit(req,env,"support-reply:"+uid))return fail(429,"Too many replies. Please try again later.");
       await env.DB.prepare("INSERT INTO nexus_support_messages(id,ticket_id,sender_type,sender_name,body) VALUES(?,?,'player',?,?)").bind(crypto.randomUUID(),id,p.character.name,body).run();
       await env.DB.prepare("UPDATE nexus_support_tickets SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
       await queueBotEvent(env,"ticket.message",{ticketId:id,senderName:p.character.name,body});
