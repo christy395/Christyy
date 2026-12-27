@@ -88,14 +88,19 @@ await patch('client/ui.ts', (source) => {
     'Low mode reduces scene detail and is recommended for mobile devices.');
 });
 await patch('index.html', (source) => {
-  source = replaceRegexOnce(source, /^    <link rel="canonical" href="https:\/\/openrp\.dev\/" \/>\r?\n/gm, '',
+  source = replaceOnce(source, '    <link rel="canonical" href="https://openrp.dev/" />', '',
     'remove upstream canonical domain');
-  return replaceRegexOnce(source, /^    <meta property="og:url" content="https:\/\/openrp\.dev\/" \/>\r?\n/gm, '',
+  return replaceOnce(source, '    <meta property="og:url" content="https://openrp.dev/" />', '',
     'remove upstream social URL');
 });
 await patch('wrangler.jsonc', (source) => {
   source = replaceOnce(source, '"name": "openrp"', '"name": "nexus-rp-staging"', 'NEXUS staging Worker name');
-  source = replaceRegexOnce(source, /^  "routes": \[\r?\n    \{ "pattern": "openrp\.dev", "custom_domain": true \},\r?\n    \{ "pattern": "www\.openrp\.dev", "custom_domain": true \},\r?\n  \],\r?\n/gm, '', 'remove upstream custom-domain routes');
+  const configLines = source.split(/\r?\n/);
+  const routesStart = configLines.findIndex((line) => line.trim() === '"routes": [');
+  const routesEnd = configLines.findIndex((line, index) => index > routesStart && line.trim() === '],');
+  if (routesStart < 0 || routesEnd < 0) throw new Error('Could not find upstream custom-domain routes');
+  configLines.splice(routesStart, routesEnd - routesStart + 1);
+  source = configLines.join('\n');
   source = replaceOnce(source, '"SERVER_NAME": "OpenRP | Union District"',
     '"SERVER_NAME": "NEXUS RP | Union District"', 'NEXUS server name');
   return replaceOnce(source, '"ALLOWED_ORIGINS": "https://openrp.dev,https://www.openrp.dev"',
