@@ -151,3 +151,8 @@ The game continues using the existing `wss://nexus-rp-api.christygijo82.workers.
 The existing city room broadcasts chat packets. It now also queues game chat for the bot and accepts authenticated internal chat and announcement broadcasts from the Worker integration route. Discord-origin messages are sent to connected game clients as chat packets; announcements are sent as announcement packets.
 
 No new game account or password system is introduced.
+
+
+### `POST /api/integration/tickets/{ticketId}/close`
+
+Closes a ticket after a staff permission check in the Discord bot. Closed tickets remain readable, but players cannot add further replies.
