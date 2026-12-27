@@ -342,7 +342,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
       data.ticket.body,
       ...(data.messages || []).map(item => item.sender_name + ": " + item.body)
     ];
-    el("nexus-support-thread").textContent = lines.join("\\n\\n");
+    el("nexus-support-thread").textContent = lines.join("\n\n");
     el("nexus-support-reply-send").disabled = data.ticket.status !== "open";
   }
   async function loadCommunity() {
@@ -404,7 +404,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
         chatLine("System", packet.message || "The city could not accept this connection.");
         return;
       }
-      if (packet.type === "chat") chatLine(packet.from, packet.text);\n      if (packet.type === "announcement") chatLine("NEXUS RP · " + (packet.category || "announcement"), (packet.title || "Announcement") + " — " + (packet.text || ""));
+      if (packet.type === "chat") chatLine(packet.from, packet.text);
+      if (packet.type === "announcement") chatLine("NEXUS RP · " + (packet.category || "announcement"), (packet.title || "Announcement") + " — " + (packet.text || ""));
     });
     nextSocket.addEventListener("close", (event) => {
       if (socket !== nextSocket || disposed || !token) return;
