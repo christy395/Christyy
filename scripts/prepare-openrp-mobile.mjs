@@ -88,17 +88,14 @@ await patch('client/ui.ts', (source) => {
     'Low mode reduces scene detail and is recommended for mobile devices.');
 });
 await patch('index.html', (source) => {
-  source = replaceRegexOnce(source, /^    <link rel="canonical" href="https:\/\/openrp\.dev\/" \/>\\r?\\n/gm, '',
+  source = replaceRegexOnce(source, /^    <link rel="canonical" href="https:\/\/openrp\.dev\/" \/> \r?\n/gm, '',
     'remove upstream canonical domain');
-  return replaceRegexOnce(source, /^    <meta property="og:url" content="https:\/\/openrp\.dev\/" \/>\\r?\\n/gm, '',
+  return replaceRegexOnce(source, /^    <meta property="og:url" content="https:\/\/openrp\.dev\/" \/> \r?\n/gm, '',
     'remove upstream social URL');
 });
 await patch('wrangler.jsonc', (source) => {
   source = replaceOnce(source, '"name": "openrp"', '"name": "nexus-rp-staging"', 'NEXUS staging Worker name');
-  source = replaceOnce(source,
-  source = replaceRegexOnce(source, /^  "routes": \[\\r?\\n    \{ "pattern": "openrp\.dev", "custom_domain": true \},\\r?\\n    \{ "pattern": "www\.openrp\.dev", "custom_domain": true \},\\r?\\n  \],\\r?\\n/gm, '',
-    '',
-    'remove upstream custom-domain routes');
+  source = replaceRegexOnce(source, /^  "routes": \[\r?\n    \{ "pattern": "openrp\.dev", "custom_domain": true \},\r?\n    \{ "pattern": "www\.openrp\.dev", "custom_domain": true \},\r?\n  \],\r?\n/gm, '', 'remove upstream custom-domain routes');
   source = replaceOnce(source, '"SERVER_NAME": "OpenRP | Union District"',
     '"SERVER_NAME": "NEXUS RP | Union District"', 'NEXUS server name');
   return replaceOnce(source, '"ALLOWED_ORIGINS": "https://openrp.dev,https://www.openrp.dev"',
