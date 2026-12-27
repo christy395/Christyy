@@ -35,8 +35,9 @@ replaceExactly(
   "mobile low-detail preset"
 );
 
-// Keep Android responsive on the account screen: the city simulation and
-// renderer do no per-frame work until the player has successfully entered.
+// Keep Android responsive on the account and idle screens. The upload queue
+// must still drain while startup or a start-location preview is waiting on GPU
+// uploads; skipping it here deadlocks the loading screen before the player can start.
 // Once driving, cap mobile rendering at about 30 FPS while keeping touch input responsive.
 // A tap on Start during the final city-loading phase should be queued, not silently ignored.
 replaceExactly(
@@ -62,7 +63,7 @@ replaceExactly(
 );
 replaceExactly(
   "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */frameNow=now;",
-  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){lastTime=now;nexusMobileNextFrameAt=0;return;}\n if(nexusMobileMode&&!fixedCall){if(!nexusMobileNextFrameAt)nexusMobileNextFrameAt=now;if(now+.5<nexusMobileNextFrameAt)return;const late=Math.max(0,now-nexusMobileNextFrameAt);nexusMobileNextFrameAt+=(Math.floor(late/NEXUS_MOBILE_FRAME_INTERVAL)+1)*NEXUS_MOBILE_FRAME_INTERVAL;}frameNow=now;",
+  "if(!fixedCall){requestAnimationFrame(frame);if(FIXED){fixedNow=now;if(cinematic?.phase==='play')return;}} /* ?fixed: while a shot plays, only the capture script advances the world */\n if(nexusMobileMode&&!started){uploads.step();lastTime=now;nexusMobileNextFrameAt=0;return;}\n if(nexusMobileMode&&!fixedCall){if(!nexusMobileNextFrameAt)nexusMobileNextFrameAt=now;if(now+.5<nexusMobileNextFrameAt)return;const late=Math.max(0,now-nexusMobileNextFrameAt);nexusMobileNextFrameAt+=(Math.floor(late/NEXUS_MOBILE_FRAME_INTERVAL)+1)*NEXUS_MOBILE_FRAME_INTERVAL;}frameNow=now;",
   "mobile idle and 30 FPS frame gate"
 );
 
