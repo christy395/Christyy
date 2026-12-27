@@ -269,7 +269,7 @@ async function api(req,env,url){
       await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:reporter,targetName:target,source:"discord"}});
       return respond({ok:true,id,type,subject,reporterName:reporter,targetName:target});
     }
-    const ticketMatch=/^\/api\/integration\/tickets\/([0-9a-f-]{36})(?:\/(thread|messages))?$/i.exec(path);
+    const ticketMatch=/^\/api\/integration\/tickets\/([0-9a-f-]{36})(?:\/(thread|messages|close))?$/i.exec(path);
     if(ticketMatch){
       const id=ticketMatch[1],action=ticketMatch[2]||"";
       const ticket=await env.DB.prepare("SELECT id,type,subject,body,reporter_name,target_name,status,discord_thread_id,created_at FROM nexus_support_tickets WHERE id=?").bind(id).first();
