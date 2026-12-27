@@ -41,6 +41,7 @@ await patch('client/ui.ts', (source) => {
   source = source.replaceAll('https://github.com/DevanMetz/openrp', 'https://github.com/christy395/Christyy');
   source = source.replaceAll('A mouse and keyboard are required.', 'Use the on-screen touch pad to move and look around on mobile.');
   source = source.replaceAll('DESKTOP · KEYBOARD & MOUSE', 'ANDROID · TOUCH CONTROLS SUPPORTED');
+  source = source.replaceAll('Low · better performance', 'FPS Boost · low effects');
   return source;
 });
 await patch('client/main.ts', (source) => {
@@ -85,6 +86,23 @@ await patch('client/ui.ts', (source) => {
     'default low graphics on touch device');
   return source.replace('For smoother play on integrated graphics, choose Low.',
     'Low mode reduces scene detail and is recommended for mobile devices.');
+});
+await patch('index.html', (source) => {
+  source = replaceOnce(source, '    <link rel="canonical" href="https://openrp.dev/" />\\n', '',
+    'remove upstream canonical domain');
+  return replaceOnce(source, '    <meta property="og:url" content="https://openrp.dev/" />\\n', '',
+    'remove upstream social URL');
+});
+await patch('wrangler.jsonc', (source) => {
+  source = replaceOnce(source, '"name": "openrp"', '"name": "nexus-rp-staging"', 'NEXUS staging Worker name');
+  source = replaceOnce(source,
+    '  "routes": [\\n    { "pattern": "openrp.dev", "custom_domain": true },\\n    { "pattern": "www.openrp.dev", "custom_domain": true },\\n  ],\\n',
+    '',
+    'remove upstream custom-domain routes');
+  source = replaceOnce(source, '"SERVER_NAME": "OpenRP | Union District"',
+    '"SERVER_NAME": "NEXUS RP | Union District"', 'NEXUS server name');
+  return replaceOnce(source, '"ALLOWED_ORIGINS": "https://openrp.dev,https://www.openrp.dev"',
+    '"ALLOWED_ORIGINS": ""', 'clear upstream allowed-origin list');
 });
 await patch('client/style.css', (source) => source + styleAppend);
 console.log('Prepared OpenRP source for NEXUS RP guest-only mobile play.');
