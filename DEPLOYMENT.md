@@ -39,15 +39,17 @@ The API address is configured in `src/nexus-online.js`. Update it only if the Wo
 
 ## Android APK
 
-The Android app bundles the built game interface, Three.js engine, default Helsinki world data, models, materials and fonts under `android-app/app/src/main/assets/game`. GitHub Actions creates and verifies that complete bundle with:
+The Android APK is a small native launcher. GitHub Actions builds the static game and writes only the verified `game-assets.json` manifest into `android-app/app/src/main/assets/game`:
 
 ```sh
 bash scripts/prepare-android-game.sh
 ```
 
-The app serves all packaged game files through AndroidX WebViewAssetLoader on a secure local origin. It does not open Chrome, load the hosted game webpage, or request static game files from Pages. The in-app game-file installer is skipped because the full default city package is already included in the APK. Accounts, character data and realtime multiplayer still connect to the Worker and require internet. This is an embedded web-rendered 3D client, not a full native Kotlin renderer.
+On first launch, the native installer downloads the complete published package from `https://nexus-rp.pages.dev`: the game interface, Three.js client, city map/data, buildings, character and vehicle models, materials, textures and fonts. It verifies every downloaded file against the manifest's SHA-256 checksum before activating the package in private app storage. The installer checks available storage before starting, keeps existing files during interrupted downloads, and later downloads only changed assets. The game runs from the local app origin through AndroidX WebViewAssetLoader; it does not open Chrome or load the hosted game webpage.
 
-The in-app renderer uses Android WebView for the existing Three.js/WebGL client; it is not a pure native Kotlin renderer. This avoids duplicating the game engine while keeping the interface inside the app. The APK is a debug-signed testing build, not a Play Store release.
+No Google sign-in, Google Play Services or Play Store account is required. Accounts, character records and realtime multiplayer still need an internet connection. The APK is a debug-signed testing build, not a Play Store release.
+
+The requested full-content goal is 2–3 GiB of real game files. The published size is generated from the actual build and displayed on `/download.html`; the build warns if the package is below 2 GiB. Do not add dummy data to inflate the size. Keep at least 4 GiB free for a first install so the installer can stage and verify the package safely.
 
 ## Verification checklist
 
