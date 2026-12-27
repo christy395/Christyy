@@ -59,6 +59,8 @@ async function api(path, { method = "GET", body } = {}) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || ("NEXUS API returned HTTP " + response.status));
+  lastApiCheck = new Date().toISOString();
+  lastApiError = null;
   return data;
 }
 
@@ -178,6 +180,10 @@ async function pollEvents() {
   }
 }
 
+client.on("error", error => console.error("Discord client error:", error));
+client.on("shardError", error => console.error("Discord Gateway shard error:", error));
+client.on("shardReconnecting", id => console.warn("Discord shard reconnecting:", id));
+
 client.once("ready", async () => {
   readyAt = new Date().toISOString();
   console.log("NEXUS RP Official Bot connected as " + client.user.tag);
@@ -203,6 +209,8 @@ client.on("interactionCreate", async interaction => {
         "`/status` and `/players` — Service status",
         "`/support`, `/report`, `/bug` — Contact the team",
         "`/rules`, `/updates` — Community information",
+        "FAQ: create one character per account, use city chat to talk to nearby players, and use /support for account or gameplay help.",
+        "Report bugs instead of exploiting them; never share passwords or login tokens.",
         "`/announce`, `/maintenance` — Staff only"
       ].join("\n"))], ephemeral: true });
     } else if (name === "status" || name === "players") {
