@@ -26,7 +26,7 @@ await patch('client/ui.ts', (source) => {
     '<div class="entry-rule"></div><p class="account-help">GUEST ACCESS · No account creation required. Your guest session stays in this browser.</p><form id="join-form">',
     'guest-only entry panel');
   source = replaceOnce(source,
-    '<p class="account-help">Create an account later to keep this guest\\'s belongings across browsers.</p>',
+    "<p class=\"account-help\">Create an account later to keep this guest's belongings across browsers.</p>",
     '<p class="account-help">Guest progress is linked to this browser session.</p>',
     'guest privacy hint');
   source = replaceOnce(source,
