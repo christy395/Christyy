@@ -2,7 +2,7 @@ name: Build NEXUS RP Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, "fix/nexus-mobile-family-admin-20261227"]
     paths:
       - "android-app/**"
       - "src/**"
@@ -33,6 +33,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Validate source and security guards
+        run: |
+          node --check cloudflare/worker/index.js
+          node --check scripts/tune-android-client.mjs
+          node --check src/nexus-online.js
+          node --test cloudflare/worker/position-security.test.mjs
 
       - name: Build and bundle the local NEXUS RP game client
         run: bash scripts/prepare-android-game.sh
@@ -135,6 +142,7 @@ jobs:
           EOF
 
       - name: Publish stable Android APK download
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

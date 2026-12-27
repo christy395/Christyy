@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { DEFAULT_PLAYER_START, isValidInitialPosition } from "./position-security.mjs";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -49,6 +50,7 @@ const DDL = [
   `CREATE TABLE IF NOT EXISTS nexus_org_reward_claims(run_id TEXT PRIMARY KEY REFERENCES nexus_org_work_runs(id) ON DELETE CASCADE,character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,cash INTEGER NOT NULL,xp INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TRIGGER IF NOT EXISTS nexus_org_reward_apply AFTER INSERT ON nexus_org_reward_claims BEGIN UPDATE nexus_characters SET cash=cash+NEW.cash,xp=xp+NEW.xp,level=CAST((xp+NEW.xp)/500 AS INTEGER)+1 WHERE id=NEW.character_id; INSERT INTO nexus_ledger(character_id,amount,reason) VALUES(NEW.character_id,NEW.cash,'Organization work payout'); END`,
   `CREATE TABLE IF NOT EXISTS nexus_admin_audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,admin_user_id TEXT NOT NULL REFERENCES nexus_users(id),character_id TEXT REFERENCES nexus_characters(id) ON DELETE SET NULL,action TEXT NOT NULL,amount INTEGER,details TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_admin_money_requests(request_id TEXT PRIMARY KEY,admin_user_id TEXT NOT NULL REFERENCES nexus_users(id),character_id TEXT NOT NULL REFERENCES nexus_characters(id) ON DELETE CASCADE,wallet TEXT NOT NULL CHECK(wallet IN('cash','bank')),amount INTEGER NOT NULL CHECK(amount<>0),reason TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN('pending','applied')),balance_after INTEGER,ledger_written INTEGER NOT NULL DEFAULT 0 CHECK(ledger_written IN(0,1)),audit_written INTEGER NOT NULL DEFAULT 0 CHECK(audit_written IN(0,1)),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,completed_at TEXT)`,
   `CREATE TABLE IF NOT EXISTS nexus_system_secrets(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS nexus_auth_attempts(rate_key TEXT PRIMARY KEY,hits INTEGER NOT NULL,reset_at INTEGER NOT NULL)`
 ];
@@ -371,21 +373,21 @@ async function api(req,env,url){
     if(!/^[A-Z0-9]{2,5}$/.test(tag))return fail(400,"Family tag must be 2–5 letters or numbers.");
     const position=await env.CITY_ROOMS.getByName("city-main").getPlayerPosition(p.character.id);
     if(!position||position.mode!=="walk"||Math.abs(Number(position.speed)||0)>.6||Math.hypot(position.x-78.5,position.z-61.5)>11)return fail(403,"Visit the Family Registrar NPC at Government House and speak to them on foot to create a family.");
-    const charged=await env.DB.prepare("UPDATE nexus_characters SET cash=cash-5000000 WHERE id=? AND cash>=5000000 AND NOT EXISTS(SELECT 1 FROM nexus_family_members WHERE character_id=?) RETURNING cash").bind(p.character.id,p.character.id).first();
-    if(!charged)return fail(409,"Creating a family costs 5,000,000 Dollar. You need that amount in your wallet and must not already be in a family.");
-    const familyId=crypto.randomUUID();
+    const familyId=crypto.randomUUID(),cid=p.character.id;
+    const made="EXISTS(SELECT 1 FROM nexus_families WHERE id=?)";
+    let out;
     try{
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO nexus_families(id,name,name_key,tag,description,owner_character_id) VALUES(?,?,?,?,?,?)").bind(familyId,name,name.toLowerCase(),tag,description,p.character.id),
-        env.DB.prepare("INSERT INTO nexus_family_members(character_id,family_id,role) VALUES(?,?,'Owner')").bind(p.character.id,familyId),
-        env.DB.prepare("INSERT INTO nexus_ledger(character_id,amount,reason) VALUES(?,?,'Family creation fee: '||?)").bind(p.character.id,-5000000,name)
+      out=await env.DB.batch([
+        env.DB.prepare("INSERT INTO nexus_families(id,name,name_key,tag,description,owner_character_id) SELECT ?,?,?,?,?,id FROM nexus_characters WHERE id=? AND cash>=5000000 AND NOT EXISTS(SELECT 1 FROM nexus_family_members WHERE character_id=?)").bind(familyId,name,name.toLowerCase(),tag,description,cid,cid),
+        env.DB.prepare("UPDATE nexus_characters SET cash=cash-5000000 WHERE id=? AND "+made).bind(cid,familyId),
+        env.DB.prepare("INSERT INTO nexus_family_members(character_id,family_id,role) SELECT ?,?,'Owner' WHERE "+made).bind(cid,familyId,familyId),
+        env.DB.prepare("INSERT INTO nexus_ledger(character_id,amount,reason) SELECT ?,-5000000,? WHERE "+made).bind(cid,"Family creation fee: "+name,familyId)
       ]);
     }catch(error){
-      await env.DB.prepare("UPDATE nexus_characters SET cash=cash+5000000 WHERE id=?").bind(p.character.id).run();
-      const existing=await env.DB.prepare("SELECT id FROM nexus_families WHERE name_key=?").bind(name.toLowerCase()).first();
-      if(existing)return fail(409,"That family name is already taken.");
+      if(/UNIQUE constraint failed:\s*nexus_families\.name_key/i.test(String(error?.message||error)))return fail(409,"That family name is already taken.");
       throw error;
     }
+    if(!out[0].meta?.changes)return fail(409,"Creating a family costs 5,000,000 Dollar. You need that amount in your wallet and must not already be in a family.");
     return respond({ok:true,family:{id:familyId,name,tag,description,role:"Owner"},profile:await profile(env,uid)},201);
   }
   if(path==="/api/families/leave"&&method==="POST"){
@@ -496,10 +498,23 @@ async function api(req,env,url){
     const p=await profile(env,uid);if(!p||!mainAdmin(p.user.username,env))return fail(403,"Main Admin access is required.");
     const b=await bodyJson(req),amount=Number(b.amount),wallet=String(b.wallet||"cash"),reason=String(b.reason||"Main Admin adjustment").trim().slice(0,120),characterId=adminMoney[1];
     if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>1000000000||!["cash","bank"].includes(wallet))return fail(400,"Enter a valid Dollar adjustment.");
-    const sql=wallet==="bank"?"UPDATE nexus_characters SET bank=bank+? WHERE id=? AND bank+?>=0 RETURNING bank balance":"UPDATE nexus_characters SET cash=cash+? WHERE id=? AND cash+?>=0 RETURNING cash balance";
-    const changed=await env.DB.prepare(sql).bind(amount,characterId,amount).first();
-    if(!changed)return fail(409,"Account not found, or the adjustment would make its balance negative.");
-    await env.DB.prepare("INSERT INTO nexus_admin_audit_log(admin_user_id,character_id,action,amount,details) VALUES(?,?,?,?,?)").bind(uid,characterId,"money:"+wallet,amount,reason).run();
+    const requestId=String(b.requestId||"").trim().toLowerCase();
+    if(!/^[0-9a-f]{32}$/.test(requestId))return fail(400,"A valid unique request ID is required.");
+    const col=wallet==="bank"?"bank":"cash";
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO nexus_admin_money_requests(request_id,admin_user_id,character_id,wallet,amount,reason,status) SELECT ?,?,?,?,?,?,'pending' WHERE EXISTS(SELECT 1 FROM nexus_characters WHERE id=? AND "+col+"+?>=0)").bind(requestId,uid,characterId,wallet,amount,reason,characterId,amount),
+      env.DB.prepare("UPDATE nexus_characters SET "+col+"="+col+"+? WHERE id=? AND "+col+"+?>=0 AND EXISTS(SELECT 1 FROM nexus_admin_money_requests WHERE request_id=? AND admin_user_id=? AND character_id=? AND wallet=? AND amount=? AND reason=? AND status='pending')").bind(amount,characterId,amount,requestId,uid,characterId,wallet,amount,reason),
+      env.DB.prepare("UPDATE nexus_admin_money_requests SET status='applied',balance_after=(SELECT "+col+" FROM nexus_characters WHERE id=?),completed_at=CURRENT_TIMESTAMP WHERE request_id=? AND status='pending'").bind(characterId,requestId),
+      env.DB.prepare("INSERT INTO nexus_ledger(character_id,amount,reason) SELECT character_id,amount,'Admin '||wallet||': '||reason FROM nexus_admin_money_requests WHERE request_id=? AND status='applied' AND ledger_written=0").bind(requestId),
+      env.DB.prepare("UPDATE nexus_admin_money_requests SET ledger_written=1 WHERE request_id=? AND status='applied' AND ledger_written=0").bind(requestId),
+      env.DB.prepare("INSERT INTO nexus_admin_audit_log(admin_user_id,character_id,action,amount,details) SELECT admin_user_id,character_id,'money:'||wallet,amount,reason FROM nexus_admin_money_requests WHERE request_id=? AND status='applied' AND audit_written=0").bind(requestId),
+      env.DB.prepare("UPDATE nexus_admin_money_requests SET audit_written=1 WHERE request_id=? AND status='applied' AND audit_written=0").bind(requestId)
+    ]);
+    const record=await env.DB.prepare("SELECT request_id,admin_user_id,character_id,wallet,amount,reason,status,balance_after FROM nexus_admin_money_requests WHERE request_id=?").bind(requestId).first();
+    if(!record)return fail(409,"Account not found, or the adjustment would make its balance negative.");
+    if(record.admin_user_id!==uid||record.character_id!==characterId||record.wallet!==wallet||Number(record.amount)!==amount||record.reason!==reason)return fail(409,"This request ID has already been used for a different adjustment.");
+    if(record.status!=="applied"||!Number.isSafeInteger(Number(record.balance_after)))return fail(409,"The adjustment could not be completed. Retry with the same request ID.");
+    const changed={balance:Number(record.balance_after)};
     return respond({ok:true,wallet,balance:Number(changed.balance),amount,character:await env.DB.prepare("SELECT name FROM nexus_characters WHERE id=?").bind(characterId).first()});
   }
   if(path==="/api/admin/families"&&method==="GET"){
@@ -595,7 +610,7 @@ export class CityRoom extends DurableObject {
         socket.close(4003,"City is full");return;
       }
       if(previous)previous.close(4001,"Signed in elsewhere");
-      a={authenticated:true,user:{id:p.user.id,characterId:p.character.id,name:p.character.name},player:{id:p.character.id,name:p.character.name,x:0,z:0,heading:0,speed:0,mode:"car",running:false},lastPositionAt:0,lastChatAt:0};
+      a={authenticated:true,user:{id:p.user.id,characterId:p.character.id,name:p.character.name},player:{id:p.character.id,name:p.character.name,x:DEFAULT_PLAYER_START.x,z:DEFAULT_PLAYER_START.z,heading:0,speed:0,mode:"car",running:false},lastPositionAt:0,firstPositionReceived:false,initialPositionWarningSent:false,lastChatAt:0};
       socket.serializeAttachment(a);
       socket.send(JSON.stringify({type:"welcome",character:p.character}));
       await this.broadcastSnapshot();
@@ -604,9 +619,26 @@ export class CityRoom extends DurableObject {
     }
     if(m.type==="position"){
       const now=Date.now();
-      if(a.lastPositionAt&&now-a.lastPositionAt<70)return;
       const next=normalizePos(m.state);
       if(!next||Math.abs(next.speed)>movementLimit(next.mode))return;
+      // Older sockets created before this deploy already have an accepted position.
+      if(a.firstPositionReceived===undefined)a.firstPositionReceived=Boolean(a.lastPositionAt);
+      if(!a.firstPositionReceived){
+        if(!isValidInitialPosition(next)){
+          if(!a.initialPositionWarningSent){
+            a.initialPositionWarningSent=true;
+            socket.serializeAttachment(a);
+            socket.send(JSON.stringify({type:"chat",from:"System",text:"Your first position must be near an approved NEXUS RP starting point (Olympia Terminal).",at:now}));
+          }
+          return;
+        }
+        a.player={...a.player,...next};
+        a.lastPositionAt=now;
+        a.firstPositionReceived=true;
+        socket.serializeAttachment(a);
+        return;
+      }
+      if(a.lastPositionAt&&now-a.lastPositionAt<70)return;
       if(a.lastPositionAt){
         const elapsed=Math.min(1.5,Math.max(.05,(now-a.lastPositionAt)/1000));
         const max=movementLimit(next.mode)*elapsed+1.5;

@@ -15,7 +15,7 @@ function replaceExactly(before, after, label) {
 // skip the expensive post pipeline for mobile clients to reduce GPU/CPU load.
 replaceExactly(
   "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?1:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,.75)});",
-  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?42:18,relax:nexusMobileMode?38:13});",
+  "const maxPixelRatio=Math.min(devicePixelRatio,nexusMobileMode?.75:1.5),resolution=createAdaptiveResolution({max:maxPixelRatio,min:Math.min(maxPixelRatio,nexusMobileMode?.5:.75),target:nexusMobileMode?40:18,relax:nexusMobileMode?35:13});",
   "mobile adaptive resolution"
 );
 replaceExactly(

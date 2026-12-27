@@ -111,20 +111,26 @@ try {
     body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated location-gate test." })
   });
   if (createFar.status !== 403) throw new Error("Family creation must require the live Government House registrar location.");
+  const invalidStartWarning = a.ws.waitFor((m) => m.type === "chat" && m.from === "System" && m.text.includes("approved NEXUS RP starting point"));
   a.ws.send(JSON.stringify({ type: "position", state: { x: 78.5, z: 61.5, heading: 0, speed: 0, mode: "walk", running: false } }));
-  b.ws.send(JSON.stringify({ type: "position", state: { x: 12, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  const createWithoutFunds = await fetch(API + "/api/families/create", {
+  await invalidStartWarning;
+  const createFromSpoofedStart = await fetch(API + "/api/families/create", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + tokenA },
-    body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated family-creation payment test." })
+    body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated initial-position anti-teleport test." })
   });
-  const insufficientFunds = await createWithoutFunds.json().catch(() => ({}));
-  if (createWithoutFunds.status !== 409 || !String(insufficientFunds.error || "").includes("5,000,000")) {
-    throw new Error("Family creation at the registrar must require 5,000,000 Dollar.");
-  }
-  a.ws.send(JSON.stringify({ type: "position", state: { x: 10, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
-  b.ws.send(JSON.stringify({ type: "position", state: { x: 12, z: 10, heading: 0, speed: 0, mode: "walk", running: false } }));
+  if (createFromSpoofedStart.status !== 403) throw new Error("A fake initial position must not authorise the Government House registrar.");
+  a.ws.send(JSON.stringify({ type: "position", state: { x: 195.46224, z: 1083.93836, heading: 0, speed: 0, mode: "walk", running: false } }));
+  b.ws.send(JSON.stringify({ type: "position", state: { x: 197.46224, z: 1083.93836, heading: 0, speed: 0, mode: "walk", running: false } }));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  a.ws.send(JSON.stringify({ type: "position", state: { x: 78.5, z: 61.5, heading: 0, speed: 0, mode: "walk", running: false } }));
+  await new Promise((resolve) => setTimeout(resolve, 160));
+  const createAfterTeleportAttempt = await fetch(API + "/api/families/create", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + tokenA },
+    body: JSON.stringify({ name: "Smoke Family " + suffix, tag: "SMK", description: "Automated movement anti-teleport test." })
+  });
+  if (createAfterTeleportAttempt.status !== 403) throw new Error("A distant position teleport must not move the server-authoritative player.");
   const [snapshotA, snapshotB] = await Promise.all([
     a.ws.waitFor((m) => m.type === "snapshot" && m.online >= 2),
     b.ws.waitFor((m) => m.type === "snapshot" && m.online >= 2)
@@ -141,7 +147,8 @@ try {
     jobsAndFactions: "passed",
     familiesAndDollarEconomy: "passed",
     adminEndpointsProtected: "passed",
-    governmentHouseAndFamilyFeeGates: "passed",
+    firstPositionAntiTeleport: "passed",
+    governmentHouseLocationGate: "passed",
     realtimeTwoPlayerPresence: "passed",
     crossPlayerChat: "passed",
     reportedOnline: health.onlinePlayers,

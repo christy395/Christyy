@@ -1003,9 +1003,20 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     const reason = row.querySelector("[data-admin-reason]").value.trim() || "Main Admin adjustment";
     button.disabled = true;
     try {
-      const result = await api("/admin/accounts/" + encodeURIComponent(row.dataset.adminCharacter) + "/money", { method: "POST", body: JSON.stringify({ amount, wallet, reason }) });
-      el("nexus-admin-feedback").textContent = "Updated " + result.character.name + " · " + Number(result.balance).toLocaleString() + " Dollar in " + result.wallet + ".";
+      const fingerprint = JSON.stringify([row.dataset.adminCharacter, amount, wallet, reason]);
+      if (button.dataset.adminRequestFingerprint !== fingerprint || !button.dataset.adminRequestId) {
+        const bytes = new Uint8Array(16);
+        if (!window.crypto?.getRandomValues) throw new Error("Secure request IDs are unavailable in this browser.");
+        window.crypto.getRandomValues(bytes);
+        button.dataset.adminRequestFingerprint = fingerprint;
+        button.dataset.adminRequestId = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+      }
+      const requestId = button.dataset.adminRequestId;
+      const result = await api("/admin/accounts/" + encodeURIComponent(row.dataset.adminCharacter) + "/money", { method: "POST", body: JSON.stringify({ amount, wallet, reason, requestId }) });
       await loadMainAdmin();
+      delete button.dataset.adminRequestId;
+      delete button.dataset.adminRequestFingerprint;
+      el("nexus-admin-feedback").textContent = "Updated " + result.character.name + " · " + Number(result.balance).toLocaleString() + " Dollar in " + result.wallet + ".";
     } catch (error) { el("nexus-admin-feedback").textContent = error.message; button.disabled = false; }
   });
   el("nexus-admin-families").addEventListener("click", async (event) => {
