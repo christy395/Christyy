@@ -150,7 +150,7 @@ async function handleEvent(event) {
 }
 
 function safeText(value) {
-  return String(value ?? "").replace(/@[everyone|here]/g, "@\u200b$&").slice(0, 1800);
+  return String(value ?? "").replace(/@(everyone|here)/g, "@\u200b$&").slice(0, 1800);
 }
 
 async function pollEvents() {
@@ -250,21 +250,24 @@ client.on("interactionCreate", async interaction => {
 });
 
 client.on("messageCreate", async message => {
-  if (message.author.bot || !CHAT_CHANNEL || message.channelId !== CHAT_CHANNEL) return;
+  if (message.author.bot) return;
   const text = String(message.content || "").trim();
-  if (!text || text.length > 160) return;
-  try {
-    await api("/api/integration/chat", { method: "POST", body: { from: message.member?.displayName || message.author.username, text } });
-  } catch (error) {
-    console.error("Discord-to-game chat failed:", error.message);
-  }
+  const senderName = message.member?.displayName || message.author.username;
   const ticketMatch = message.channel?.isThread?.() ? /^ticket-([0-9a-f-]{36})$/i.exec(message.channel.name) : null;
   if (ticketMatch) {
+    if (!text || text.length > 1500) return;
     try {
       await api("/api/integration/tickets/" + ticketMatch[1] + "/messages", {
-        method: "POST", body: { senderName: message.member?.displayName || message.author.username, body: text }
+        method: "POST", body: { senderName, body: text }
       });
     } catch (error) { console.error("Ticket reply failed:", error.message); }
+    return;
+  }
+  if (!CHAT_CHANNEL || message.channelId !== CHAT_CHANNEL || !text || text.length > 160) return;
+  try {
+    await api("/api/integration/chat", { method: "POST", body: { from: senderName, text } });
+  } catch (error) {
+    console.error("Discord-to-game chat failed:", error.message);
   }
 });
 
