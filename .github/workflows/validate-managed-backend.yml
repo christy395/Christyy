@@ -16,6 +16,16 @@ jobs:
           node-version: "22"
       - name: Check Worker syntax
         run: node --check cloudflare/worker/index.js
+      - name: Check game client syntax
+        run: node --check src/nexus-online.js
+      - name: Check official bot syntax
+        working-directory: official-bot
+        run: node --check bot.js
+      - name: Install official bot dependencies
+        working-directory: official-bot
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Build official bot Docker image
+        run: docker build --platform linux/amd64 -t nexus-rp-official-bot:ci ./official-bot
       - name: Check existing game rules
         run: node --test server/rules.test.js
       - name: Smoke-test live managed API and multiplayer room
