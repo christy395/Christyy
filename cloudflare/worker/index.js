@@ -50,7 +50,13 @@ const DDL = [
   `CREATE TRIGGER IF NOT EXISTS nexus_org_reward_apply AFTER INSERT ON nexus_org_reward_claims BEGIN UPDATE nexus_characters SET cash=cash+NEW.cash,xp=xp+NEW.xp,level=CAST((xp+NEW.xp)/500 AS INTEGER)+1 WHERE id=NEW.character_id; INSERT INTO nexus_ledger(character_id,amount,reason) VALUES(NEW.character_id,NEW.cash,'Organization work payout'); END`,
   `CREATE TABLE IF NOT EXISTS nexus_admin_audit_log(id INTEGER PRIMARY KEY AUTOINCREMENT,admin_user_id TEXT NOT NULL REFERENCES nexus_users(id),character_id TEXT REFERENCES nexus_characters(id) ON DELETE SET NULL,action TEXT NOT NULL,amount INTEGER,details TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE IF NOT EXISTS nexus_system_secrets(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS nexus_auth_attempts(rate_key TEXT PRIMARY KEY,hits INTEGER NOT NULL,reset_at INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS nexus_auth_attempts(rate_key TEXT PRIMARY KEY,hits INTEGER NOT NULL,reset_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS nexus_bot_events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_type TEXT NOT NULL,payload_json TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,delivered_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS nexus_bot_events_pending ON nexus_bot_events(delivered_at,id)`,
+  `CREATE TABLE IF NOT EXISTS nexus_support_tickets(id TEXT PRIMARY KEY,source TEXT NOT NULL,character_id TEXT REFERENCES nexus_characters(id) ON DELETE SET NULL,reporter_name TEXT NOT NULL,target_name TEXT NOT NULL DEFAULT '',type TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'open',discord_thread_id TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE INDEX IF NOT EXISTS nexus_support_tickets_character ON nexus_support_tickets(character_id,created_at)`,
+  `CREATE TABLE IF NOT EXISTS nexus_support_messages(id TEXT PRIMARY KEY,ticket_id TEXT NOT NULL REFERENCES nexus_support_tickets(id) ON DELETE CASCADE,sender_type TEXT NOT NULL,sender_name TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`,
+  `CREATE TABLE IF NOT EXISTS nexus_announcements(id TEXT PRIMARY KEY,type TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`
 ];
 
 let schemaInit;
@@ -199,9 +205,95 @@ function jobPayload(row){
   const j=JOBS.find(x=>x.key===row?.job_key);
   return row&&j?{id:row.id,key:j.key,label:j.label,startedAt:row.started_at,elapsedSeconds:Math.max(0,Math.floor((Date.now()-new Date(row.started_at).getTime())/1000)),minSeconds:j.minSeconds}:null;
 }
+function constantTimeEqual(a,b){
+  const x=enc.encode(String(a||"")),y=enc.encode(String(b||""));
+  if(x.length!==y.length)return false;
+  let diff=0;for(let i=0;i<x.length;i++)diff|=x[i]^y[i];
+  return diff===0;
+}
+function serviceAuthorized(req,env){
+  const expected=String(env.BOT_SERVICE_TOKEN||"");
+  const supplied=req.headers.get("authorization")||"";
+  return expected.length>=32&&constantTimeEqual(supplied,"Bearer "+expected);
+}
+async function queueBotEvent(env,type,payload){
+  await env.DB.prepare("INSERT INTO nexus_bot_events(event_type,payload_json) VALUES(?,?)")
+    .bind(type,JSON.stringify(payload)).run();
+}
+function cleanText(value,max){
+  return String(value||"").replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g,"").trim().slice(0,max);
+}
 
 async function api(req,env,url){
   const path=url.pathname,method=req.method;
+  if(path.startsWith("/api/integration/")){
+    if(!serviceAuthorized(req,env))return fail(401,"Invalid integration credentials.");
+    if(path==="/api/integration/events"&&method==="GET"){
+      const after=Math.max(0,Number(url.searchParams.get("after")||0));
+      const limit=Math.max(1,Math.min(50,Number(url.searchParams.get("limit")||25)));
+      const rows=await env.DB.prepare("SELECT id,event_type,payload_json,created_at FROM nexus_bot_events WHERE delivered_at IS NULL AND id>? ORDER BY id ASC LIMIT ?").bind(after,limit).all();
+      return respond({events:(rows.results||[]).map(r=>({id:r.id,type:r.event_type,payload:JSON.parse(r.payload_json),createdAt:r.created_at}))});
+    }
+    if(path==="/api/integration/events/ack"&&method==="POST"){
+      const b=await bodyJson(req),id=Number(b.id);
+      if(!Number.isSafeInteger(id)||id<1)return fail(400,"Invalid event id.");
+      await env.DB.prepare("UPDATE nexus_bot_events SET delivered_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
+      return respond({ok:true});
+    }
+    if(path==="/api/integration/chat"&&method==="POST"){
+      const b=await bodyJson(req),from=cleanText(b.from,40),text=cleanText(b.text,160);
+      if(!from||!text)return fail(400,"A sender and message are required.");
+      const stub=env.CITY_ROOMS.getByName("city-main");
+      const response=await stub.fetch(new Request("https://city-room.internal/chat",{method:"POST",headers:{"content-type":"application/json","authorization":req.headers.get("authorization")||""},body:JSON.stringify({from,text})}));
+      if(!response.ok)return fail(response.status,"Could not deliver the Discord message to the city.");
+      return respond({ok:true});
+    }
+    if(path==="/api/integration/announcements"&&method==="POST"){
+      const b=await bodyJson(req),title=cleanText(b.title,100),body=cleanText(b.body,1500),type=["announcement","maintenance","update"].includes(b.type)?b.type:"announcement";
+      if(!title||!body)return fail(400,"Announcement title and message are required.");
+      const id=crypto.randomUUID(),createdAt=new Date().toISOString();
+      await env.DB.prepare("INSERT INTO nexus_announcements(id,type,title,body) VALUES(?,?,?,?)").bind(id,type,title,body).run();
+      const payload={id,type,title,body,createdAt};
+      await queueBotEvent(env,"announcement.created",payload);
+      const stub=env.CITY_ROOMS.getByName("city-main");
+      await stub.fetch(new Request("https://city-room.internal/announcement",{method:"POST",headers:{"content-type":"application/json","authorization":req.headers.get("authorization")||""},body:JSON.stringify(payload)}));
+      return respond({ok:true,id});
+    }
+    if(path==="/api/integration/tickets"&&method==="POST"){
+      const b=await bodyJson(req),type=["support","player-report","bug"].includes(b.type)?b.type:"support";
+      const subject=cleanText(b.subject,100),body=cleanText(b.body,1500),reporter=cleanText(b.reporterName,40),target=cleanText(b.targetName,40);
+      if(!subject||body.length<8||!reporter)return fail(400,"Ticket subject, reporter and details are required.");
+      const id=crypto.randomUUID();
+      await env.DB.prepare("INSERT INTO nexus_support_tickets(id,source,reporter_name,target_name,type,subject,body) VALUES(?,'discord',?,?,?,?,?)").bind(id,reporter,target,type,subject,body).run();
+      await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:reporter,targetName:target,source:"discord"}});
+      return respond({ok:true,id,type,subject,reporterName:reporter,targetName:target});
+    }
+    const ticketMatch=/^\\/api\\/integration\\/tickets\\/([0-9a-f-]{36})(?:\\/(thread|messages))?$/i.exec(path);
+    if(ticketMatch){
+      const id=ticketMatch[1],action=ticketMatch[2]||"";
+      const ticket=await env.DB.prepare("SELECT id,type,subject,body,reporter_name,target_name,status,discord_thread_id,created_at FROM nexus_support_tickets WHERE id=?").bind(id).first();
+      if(!ticket)return fail(404,"Ticket not found.");
+      if(!action&&method==="GET")return respond({id:ticket.id,type:ticket.type,subject:ticket.subject,body:ticket.body,reporterName:ticket.reporter_name,targetName:ticket.target_name,status:ticket.status,discordThreadId:ticket.discord_thread_id});
+      if(action==="thread"&&method==="POST"){
+        const b=await bodyJson(req),threadId=cleanText(b.threadId,32);
+        if(!threadId)return fail(400,"A Discord thread id is required.");
+        await env.DB.prepare("UPDATE nexus_support_tickets SET discord_thread_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(threadId,id).run();
+        return respond({ok:true});
+      }
+      if(action==="messages"&&method==="POST"){
+        const b=await bodyJson(req),sender=cleanText(b.senderName,40),body=cleanText(b.body,1500);
+        if(!sender||body.length<1)return fail(400,"A sender and message are required.");
+        await env.DB.prepare("INSERT INTO nexus_support_messages(id,ticket_id,sender_type,sender_name,body) VALUES(?,?, 'staff',?,?)").bind(crypto.randomUUID(),id,sender,body).run();
+        await env.DB.prepare("UPDATE nexus_support_tickets SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
+        return respond({ok:true});
+      }
+    }
+    return fail(404,"Integration endpoint not found.");
+  }
+  if(path==="/api/announcements"&&method==="GET"){
+    const rows=await env.DB.prepare("SELECT id,type,title,body,created_at FROM nexus_announcements ORDER BY created_at DESC LIMIT 15").all();
+    return respond({announcements:rows.results||[]});
+  }
   if(path==="/api/health"&&method==="GET"){
     await env.DB.prepare("SELECT 1").first();
     const online=await env.CITY_ROOMS.getByName("city-main").getOnlineCount();
@@ -231,6 +323,45 @@ async function api(req,env,url){
     return respond({token:await signToken(r.id,env)});
   }
   const uid=await userId(req,env);
+  if(path==="/api/support"&&method==="GET"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const rows=await env.DB.prepare("SELECT id,type,subject,status,created_at,updated_at FROM nexus_support_tickets WHERE character_id=? ORDER BY created_at DESC LIMIT 30").bind(p.character.id).all();
+    return respond({tickets:rows.results||[]});
+  }
+  if(path==="/api/support"&&method==="POST"){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const b=await bodyJson(req),type=["support","player-report","bug"].includes(b.type)?b.type:"support";
+    const subject=cleanText(b.subject,100),body=cleanText(b.body,1500),target=cleanText(b.targetName,40);
+    if(!subject||body.length<8)return fail(400,"Enter a subject and at least 8 characters of detail.");
+    if(type==="player-report"&&!target)return fail(400,"Enter the reported character name.");
+    const id=crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO nexus_support_tickets(id,source,character_id,reporter_name,target_name,type,subject,body) VALUES(?,'game',?,?,?,?,?,?,?)").bind(id,p.character.id,p.character.name,target,type,subject,body).run();
+    await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:p.character.name,targetName:target,source:"game"}});
+    return respond({ok:true,id,status:"open"},201);
+  }
+  const supportTicket=/^\\/api\\/support\\/([0-9a-f-]{36})(?:\\/messages)?$/i.exec(path);
+  if(supportTicket){
+    if(!uid)return fail(401,"Please sign in again.");
+    const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
+    const id=supportTicket[1],isMessages=path.endsWith("/messages");
+    const ticket=await env.DB.prepare("SELECT id,type,subject,body,status,created_at FROM nexus_support_tickets WHERE id=? AND character_id=?").bind(id,p.character.id).first();
+    if(!ticket)return fail(404,"Ticket not found.");
+    if(isMessages&&method==="GET"){
+      const rows=await env.DB.prepare("SELECT sender_type,sender_name,body,created_at FROM nexus_support_messages WHERE ticket_id=? ORDER BY created_at ASC LIMIT 100").bind(id).all();
+      return respond({ticket,messages:rows.results||[]});
+    }
+    if(isMessages&&method==="POST"){
+      const b=await bodyJson(req),body=cleanText(b.body,1500);
+      if(body.length<1)return fail(400,"Enter a message.");
+      await env.DB.prepare("INSERT INTO nexus_support_messages(id,ticket_id,sender_type,sender_name,body) VALUES(?,?,'player',?,?)").bind(crypto.randomUUID(),id,p.character.name,body).run();
+      await env.DB.prepare("UPDATE nexus_support_tickets SET updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
+      await queueBotEvent(env,"ticket.message",{ticketId:id,senderName:p.character.name,body});
+      return respond({ok:true});
+    }
+    if(!isMessages&&method==="GET")return respond({ticket});
+  }
   if(path==="/api/me"&&method==="GET"){
     if(!uid)return fail(401,"Please sign in again.");
     const p=await profile(env,uid);return p?respond(p):fail(404,"Account not found.");
@@ -557,6 +688,21 @@ export default {
 
 export class CityRoom extends DurableObject {
   async fetch(request){
+    const internalUrl=new URL(request.url);
+    if(internalUrl.pathname==="/chat"||internalUrl.pathname==="/announcement"){
+      if(request.method!=="POST"||!serviceAuthorized(request,this.env))return new Response("Unauthorized.",{status:401});
+      let body;try{body=await request.json();}catch{return new Response("Invalid JSON.",{status:400});}
+      const now=Date.now();
+      const packet=internalUrl.pathname==="/chat"
+        ?{type:"chat",from:"Discord · "+cleanText(body.from,40),text:cleanText(body.text,160),at:now,source:"discord"}
+        :{type:"announcement",title:cleanText(body.title,100),text:cleanText(body.body,1500),category:cleanText(body.type,20),at:now};
+      if(!packet.text&&!packet.title)return new Response("Empty message.",{status:400});
+      for(const socket of this.ctx.getWebSockets()){
+        if(!socket.deserializeAttachment()?.authenticated||socket.readyState!==WebSocket.OPEN)continue;
+        try{socket.send(JSON.stringify(packet));}catch{}
+      }
+      return respond({ok:true});
+    }
     if(request.headers.get("upgrade")?.toLowerCase()!=="websocket")return new Response("WebSocket upgrade required.",{status:426});
     const pair=new WebSocketPair();
     const [client,server]=Object.values(pair);
@@ -621,6 +767,8 @@ export class CityRoom extends DurableObject {
       a.lastChatAt=now;socket.serializeAttachment(a);
       const packet=JSON.stringify({type:"chat",from:a.user.name,text:message,at:now});
       for(const s of this.ctx.getWebSockets())if(s.deserializeAttachment()?.authenticated&&s.readyState===WebSocket.OPEN){try{s.send(packet);}catch{}}
+      try{await this.env.DB.prepare("INSERT INTO nexus_bot_events(event_type,payload_json) VALUES(?,?)").bind("game.chat",JSON.stringify({from:a.user.name,text:message,at:now})).run();}
+      catch(error){console.error("Could not queue NEXUS city chat for Discord:",String(error));}
     }
   }
   async ensureAlarm(){if(await this.ctx.storage.getAlarm()===null)await this.ctx.storage.setAlarm(Date.now()+100);}
