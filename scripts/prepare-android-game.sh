@@ -1,53 +1,44 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/android-app/app/src/main/assets/game"
 
-# Build the exact same branded Three.js client that Cloudflare Pages publishes.
+# Build the same NEXUS RP web client and signed asset manifest published by Pages.
 bash "$ROOT/scripts/build-pages.sh"
 
-# The Android app is self-contained for the shipped Helsinki city: game
-# interface, Three.js engine, world data, models, materials and fonts are all
-# stored in the APK. Only the account and multiplayer API needs internet.
+# Keep the APK lightweight. The first-launch installer downloads the complete
+# world package from Pages, verifies SHA-256 for every file, and stores it in
+# private app storage. This avoids a multi-gigabyte APK and supports delta updates.
 rm -rf "$DEST"
-mkdir -p "$DEST/cities"
-
-cp "$ROOT/dist/index.html" "$DEST/index.html"
-for folder in assets data models materials fonts; do
-  if [[ ! -d "$ROOT/dist/$folder" ]]; then
-    echo "::error::Required game asset folder is missing: dist/$folder"
-    exit 1
-  fi
-  cp -R "$ROOT/dist/$folder" "$DEST/$folder"
-done
-
-if [[ ! -s "$ROOT/dist/cities/index.json" ]]; then
-  echo "::error::The city index is missing from the built game."
-  exit 1
-fi
-cp "$ROOT/dist/cities/index.json" "$DEST/cities/index.json"
+mkdir -p "$DEST"
 cp "$ROOT/dist/game-assets.json" "$DEST/game-assets.json"
 
-for file in favicon.svg nexus-icon.svg manifest.webmanifest; do
-  if [[ -f "$ROOT/dist/$file" ]]; then
-    cp "$ROOT/dist/$file" "$DEST/$file"
-  fi
-done
+node --input-type=module - "$DEST/game-assets.json" <<'NODE'
+import { readFile } from "node:fs/promises";
+const manifest = JSON.parse(await readFile(process.argv[2], "utf8"));
+const required = [
+  "/index.html",
+  "/data/city.pack",
+  "/data/buildings3d-index.json",
+  "/cities/index.json",
+];
+for (const path of required) {
+  if (!manifest.assets?.some((asset) => asset.url === path)) {
+    throw new Error("Required NEXUS RP game file is missing from the remote package: " + path);
+  }
+}
+if (!Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0) {
+  throw new Error("The NEXUS RP world package has an invalid size.");
+}
+if (manifest.totalBytes > 4 * 1024 ** 3) {
+  throw new Error("The NEXUS RP world package exceeds the 4 GiB installer limit.");
+}
+console.log("NEXUS RP first-install world package:", manifest.fileCount,
+  "files,", (manifest.totalBytes / 1073741824).toFixed(2), "GiB.");
+if (manifest.totalBytes < 2 * 1024 ** 3) {
+  console.warn("The live world package is below the requested 2 GiB target. Add real city, character and world assets; do not pad the package with dummy files.");
+}
+NODE
 
-test -s "$DEST/index.html"
 test -s "$DEST/game-assets.json"
-test -s "$DEST/data/city.pack"
-test -s "$DEST/data/buildings3d-index.json"
-test -s "$DEST/cities/index.json"
-test -d "$DEST/assets"
-test -d "$DEST/models"
-test -d "$DEST/materials"
-test -d "$DEST/fonts"
-if ! grep -Eq 'src="/assets/[^"]+\.js|src="/assets/[^"]+\.mjs' "$DEST/index.html"; then
-  echo "::error::The built game entry script was not found in index.html."
-  exit 1
-fi
-
-echo "Bundled standalone NEXUS RP Android game:"
-du -sh "$DEST"
+echo "Prepared a lightweight NEXUS RP launcher APK; world files will download on first launch."

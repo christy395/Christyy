@@ -70,21 +70,23 @@ jobs:
         working-directory: android-app
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Verify the bundled game client is inside the APK
+      - name: Verify the first-launch game installer is inside the APK
         shell: bash
         run: |
           APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
-          unzip -Z1 "$APK" | grep -Fxq "assets/game/index.html"
           unzip -Z1 "$APK" | grep -Fxq "assets/game/game-assets.json"
-          unzip -Z1 "$APK" | grep -Eq "^assets/game/assets/[^/]+\\.js$"
-          unzip -Z1 "$APK" | grep -Fxq "assets/game/data/city.pack"
-          unzip -Z1 "$APK" | grep -Fxq "assets/game/data/buildings3d-index.json"
-          unzip -Z1 "$APK" | grep -Fxq "assets/game/cities/index.json"
-          unzip -Z1 "$APK" | grep -Eq "^assets/game/models/.+"
-          unzip -Z1 "$APK" | grep -Eq "^assets/game/materials/.+"
-          unzip -Z1 "$APK" | grep -Eq "^assets/game/fonts/.+"
-          echo "Verified the standalone NEXUS RP game and Helsinki world assets are bundled in the APK."
+          if unzip -Z1 "$APK" | grep -Fxq "assets/game/index.html"; then
+            echo "::error::The full city must download on first launch, not be bundled into the APK."
+            exit 1
+          fi
+          TOTAL_BYTES="$(unzip -p "$APK" assets/game/game-assets.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).totalBytes||0))")"
+          FILE_COUNT="$(unzip -p "$APK" assets/game/game-assets.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).fileCount||0))")"
+          test "${TOTAL_BYTES:-0}" -gt 0
+          echo "First-launch world package: $FILE_COUNT files / $TOTAL_BYTES bytes."
+          if [ "$TOTAL_BYTES" -lt 2147483648 ]; then
+            echo "::warning::The published game data is below the requested 2 GiB target. Add real map and character assets; no filler data is added."
+          fi
           du -h "$APK"
 
       - name: Verify MainActivity is packaged in the APK
@@ -130,7 +132,7 @@ jobs:
             "versionCode": $NEXUS_VERSION_CODE,
             "versionName": "$NEXUS_VERSION_NAME",
             "downloadUrl": "https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk",
-            "message": "The NEXUS RP game and Helsinki city assets are included in the app. Internet is required for accounts and online play."
+            "message": "The NEXUS RP APK is a lightweight launcher. First launch downloads and verifies the current map, city, character and graphics assets. Internet is required for installation, accounts and online play."
           }
           EOF
 
@@ -138,7 +140,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe game interface, Three.js engine and Helsinki city assets are bundled in the APK and run inside the app. Accounts and multiplayer require internet. Requires Android 8.0+. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
+          NOTES="$(printf 'NEXUS RP Android beta.\nVersion name: %s\nVersion code: %s\nThe APK is a lightweight launcher. On first launch it downloads and SHA-256 verifies the map, city, character models and graphics files from the NEXUS RP asset server. Game data is kept on the device between APK updates. No Google sign-in or Google Play Services are required. Accounts and multiplayer require internet. Requires Android 8.0+. Testing build, not a Play Store release.' "$NEXUS_VERSION_NAME" "$NEXUS_VERSION_CODE")"
           if gh release view android-latest >/dev/null 2>&1; then
             gh release edit android-latest --title "NEXUS RP Android Beta $NEXUS_VERSION_NAME" --notes "$NOTES" --prerelease
           else
@@ -152,5 +154,5 @@ jobs:
           gh release upload android-latest nexus-update.json --clobber
 
           APK_SIZE="$(gh release view android-latest --json assets --jq '.assets[] | select(.name == "NEXUS-RP.apk") | .size')"
-          test "${APK_SIZE:-0}" -gt 100000000
+          test "${APK_SIZE:-0}" -gt 1000000
           gh release view android-latest --json assets --jq '.assets[] | select(.name == "nexus-update.json")' | grep -q nexus-update.json

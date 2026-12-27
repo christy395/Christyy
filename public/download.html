@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080a1a">
+  <title>Download NEXUS RP for Android</title>
+  <meta name="description" content="Install NEXUS RP for Android. Download the game launcher and install the city world on first launch.">
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:#080a1a;color:#f7f5ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 4%,rgba(113,86,226,.28),transparent 34%),radial-gradient(ellipse at 88% 90%,rgba(24,183,198,.13),transparent 38%),#080a1a;display:grid;place-items:center;padding:26px}
+    main{width:min(760px,100%);padding:clamp(24px,5vw,48px);border:1px solid rgba(177,158,255,.24);border-radius:26px;background:rgba(18,22,46,.94);box-shadow:0 28px 90px rgba(0,0,0,.38)}
+    .brand{font-size:13px;font-weight:900;letter-spacing:.22em;color:#bcb0ff}.eyebrow{margin-top:38px;color:#a9a3c9;font-size:11px;font-weight:800;letter-spacing:.18em}
+    h1{font-size:clamp(34px,8vw,62px);line-height:.98;letter-spacing:-.06em;margin:12px 0 16px}
+    p{color:#b9b7d1;line-height:1.7;font-size:15px}.download{display:inline-flex;align-items:center;justify-content:center;margin-top:22px;min-height:54px;padding:0 22px;border-radius:13px;background:linear-gradient(120deg,#8066ef,#6048c6);border:1px solid rgba(220,210,255,.42);color:#fff;text-decoration:none;font-weight:900;letter-spacing:.04em;box-shadow:0 12px 28px rgba(72,49,163,.28)}
+    .secondary{display:inline-block;margin:22px 0 0 16px;color:#d8d1ff;text-decoration:none;font-weight:700}
+    .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:28px}.stat{border:1px solid rgba(177,158,255,.17);border-radius:15px;padding:16px;background:rgba(255,255,255,.025)}
+    .stat small{display:block;color:#9f9bb9;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.stat strong{display:block;margin-top:8px;font-size:19px}
+    .notice{margin-top:20px;padding:16px;border-left:3px solid #8d76ef;background:rgba(141,118,239,.09);border-radius:8px;color:#cfcae8;font-size:13px;line-height:1.6}
+    footer{margin-top:28px;color:#8785a7;font-size:11px;line-height:1.6}
+    @media(max-width:520px){.stats{grid-template-columns:1fr}.secondary{margin-left:0;display:block}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">NEXUS RP <span style="color:#77739a">/ ROLEPLAY CITY</span></div>
+    <div class="eyebrow">ANDROID GAME INSTALLER</div>
+    <h1>Your city.<br>Ready to explore.</h1>
+    <p>Download the NEXUS RP Android APK. The first time you open it, the built-in installer downloads and verifies the map, city buildings, character models, vehicles, textures and other game files before opening the city.</p>
+    <a class="download" href="https://github.com/christy395/Christyy/releases/download/android-latest/NEXUS-RP.apk">DOWNLOAD ANDROID APK</a>
+    <a class="secondary" href="/">Open the web game →</a>
+    <section class="stats">
+      <div class="stat"><small>Current world package</small><strong id="package-size">Checking live package…</strong></div>
+      <div class="stat"><small>Game files</small><strong id="file-count">Checking manifest…</strong></div>
+    </section>
+    <div class="notice" id="package-note">The full city package is downloaded inside the app on first launch. The installer verifies every file and keeps downloaded data when you update the APK. The current size is read from the published game manifest.</div>
+    <div class="notice">Full content target: 2–3 GB. The published map and character assets must reach that size with real game content; the installer does not add dummy files to inflate the download.</div>
+    <footer>No Google sign-in or Google Play Services are required. Internet is needed for the first game-data download, account access and online multiplayer. Keep enough free storage for the game package and safe updates.</footer>
+  </main>
+  <script>
+    const formatBytes = (n) => {
+      if (!Number.isFinite(n) || n < 0) return "Unavailable";
+      const units = ["B","MiB","GiB"];
+      let value = n, i = 0;
+      while (value >= 1024 && i < units.length - 1) { value /= 1024; i++; }
+      return value.toFixed(i === 0 ? 0 : 2) + " " + units[i];
+    };
+    fetch("/game-assets.json", {cache:"no-store"})
+      .then(r => { if (!r.ok) throw new Error("Manifest not published"); return r.json(); })
+      .then(m => {
+        document.getElementById("package-size").textContent = formatBytes(m.totalBytes);
+        document.getElementById("file-count").textContent = Number(m.fileCount || m.assets?.length || 0).toLocaleString() + " files";
+        if ((m.totalBytes || 0) < 2 * 1024 ** 3) {
+          document.getElementById("package-note").textContent =
+            "The current published package is below the 2 GiB target. More real map, character and world assets must be added before the full 2–3 GiB target is reached.";
+        } else {
+          document.getElementById("package-note").textContent =
+            "The current published package meets the 2 GiB target. The first-run installer verifies every file before the city starts.";
+        }
+      })
+      .catch(() => {
+        document.getElementById("package-size").textContent = "Not available";
+        document.getElementById("file-count").textContent = "Not available";
+        document.getElementById("package-note").textContent =
+          "The game asset manifest is not available yet. The APK installer will show the exact download size when the world package is published.";
+      });
+  </script>
+</body>
+</html>

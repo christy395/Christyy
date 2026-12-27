@@ -2,7 +2,7 @@ package com.nexusrp.mobile
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
+import android.os.StatFs
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
@@ -27,13 +27,48 @@ internal class GameAssetUpdater(context: Context) {
     private val baseUrl = "https://nexus-rp.pages.dev"
 
     init {
-        resetOverlayWhenApkChanges()
+        migrateLegacyOverlay()
         recoverInterruptedUpdate()
     }
 
     fun updatedFile(relativePath: String): File? {
         if (!isSafePath(relativePath)) return null
         return File(activeDir, relativePath).takeIf { it.isFile }
+    }
+
+    private fun migrateLegacyOverlay() {
+        val prefs = appContext.getSharedPreferences("nexus-game-update", Context.MODE_PRIVATE)
+        if (prefs.getInt("asset-layout-version", 0) < 1) {
+            // Older APKs kept only changed files in the overlay because the base game
+            // was shipped inside the APK. The new launcher downloads the complete pack.
+            updateRoot.deleteRecursively()
+            updateRoot.mkdirs()
+            prefs.edit().putInt("asset-layout-version", 1).apply()
+        }
+    }
+
+    fun hasInstalledGame(): Boolean =
+        installedManifestFile.isFile && File(activeDir, "index.html").isFile
+
+    /** Reserve space for the staged update, the new files and a small safety margin. */
+    fun ensureFreeSpace(downloadBytes: Long) {
+        val existingBytes = if (activeDir.exists()) {
+            activeDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        } else 0L
+        val requiredBytes = downloadBytes + existingBytes + STORAGE_RESERVE_BYTES
+        val availableBytes = StatFs(appContext.filesDir.absolutePath).availableBytes
+        if (availableBytes < requiredBytes) {
+            throw IllegalStateException(
+                "NEXUS RP needs ${formatBytes(requiredBytes)} free storage for a safe install, " +
+                    "but only ${formatBytes(availableBytes)} is available."
+            )
+        }
+    }
+
+    private fun formatBytes(value: Long): String {
+        val gb = value / (1024.0 * 1024.0 * 1024.0)
+        return if (gb >= 1.0) String.format(Locale.US, "%.2f GB", gb)
+        else String.format(Locale.US, "%.0f MB", value / (1024.0 * 1024.0))
     }
 
     fun checkForUpdate(): NexusGameUpdate? {
@@ -120,10 +155,13 @@ internal class GameAssetUpdater(context: Context) {
     private fun readInstalledManifest(): NexusGameManifest {
         if (installedManifestFile.isFile) {
             try { return parseManifest(installedManifestFile.readText(Charsets.UTF_8)) }
-            catch (error: Exception) { Log.w(TAG, "Stored update manifest is invalid; using APK manifest.", error) }
+            catch (error: Exception) {
+                Log.w(TAG, "Stored update manifest is invalid; reinstalling the current package.", error)
+            }
         }
-        val bundled = appContext.assets.open("game/game-assets.json").bufferedReader().use { it.readText() }
-        return parseManifest(bundled)
+        // A fresh APK contains only the launcher and package manifest. The first-run
+        // installer therefore treats every remote asset as new and downloads it once.
+        return NexusGameManifest("not-installed", emptyList(), """{"schemaVersion":1,"version":"not-installed","assets":[]}""")
     }
 
     private fun readRemoteManifest(): NexusGameManifest {
@@ -195,7 +233,7 @@ internal class GameAssetUpdater(context: Context) {
         connection.instanceFollowRedirects = true
         connection.useCaches = false
         connection.connectTimeout = 20000
-        connection.readTimeout = 90000
+        connection.readTimeout = 180000
         connection.setRequestProperty("Accept-Encoding", "identity")
         connection.setRequestProperty("Cache-Control", "no-cache")
         try {
@@ -233,20 +271,6 @@ internal class GameAssetUpdater(context: Context) {
         } finally { connection.disconnect() }
     }
 
-    private fun resetOverlayWhenApkChanges() {
-        val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-        val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else {
-            @Suppress("DEPRECATION")
-            info.versionCode.toLong()
-        }
-        val prefs = appContext.getSharedPreferences("nexus-game-update", Context.MODE_PRIVATE)
-        if (prefs.getLong("apk-version-code", -1L) != versionCode) {
-            updateRoot.deleteRecursively()
-            updateRoot.mkdirs()
-            prefs.edit().putLong("apk-version-code", versionCode).apply()
-        }
-    }
-
     private fun replaceFile(source: File, destination: File) {
         destination.parentFile?.mkdirs()
         try {
@@ -267,7 +291,8 @@ internal class GameAssetUpdater(context: Context) {
     companion object {
         private const val TAG = "NEXUS-RP-Updater"
         private const val MAX_ASSET_COUNT = 20000
-        private const val MAX_ASSET_BYTES = 400L * 1024L * 1024L
-        private const val MAX_UPDATE_BYTES = 1024L * 1024L * 1024L
+        private const val MAX_ASSET_BYTES = 1024L * 1024L * 1024L
+        private const val MAX_UPDATE_BYTES = 4L * 1024L * 1024L * 1024L
+        private const val STORAGE_RESERVE_BYTES = 256L * 1024L * 1024L
     }
 }

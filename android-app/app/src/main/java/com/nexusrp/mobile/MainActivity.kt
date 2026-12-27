@@ -3,7 +3,10 @@ package com.nexusrp.mobile
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.util.Log
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -11,6 +14,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -33,6 +37,12 @@ class MainActivity : android.app.Activity() {
     private val updateCheckRunning = AtomicBoolean(false)
     @Volatile private var updatePromptShowing = false
     private var lastUpdateCheckAt = 0L
+    private var gameLoaded = false
+    private val initialInstallRunning = AtomicBoolean(false)
+    private var firstInstallStatus: TextView? = null
+    private var firstInstallDetail: TextView? = null
+    private var firstInstallProgress: ProgressBar? = null
+    private var firstInstallButton: Button? = null
 
     private fun errorResponse(status: Int, reason: String, message: String): WebResourceResponse =
         WebResourceResponse("text/plain", "utf-8", status, reason,
@@ -131,16 +141,189 @@ class MainActivity : android.app.Activity() {
             }
         }
 
-        setContentView(gameView)
-        gameView.loadUrl(GAME_HOME_URL)
+        if (gameUpdater.hasInstalledGame()) {
+            openInstalledGame()
+        } else {
+            showFirstInstallScreen()
+            startInitialInstall()
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        checkForGameUpdate()
+        if (gameLoaded) checkForGameUpdate()
+    }
+
+    private fun openInstalledGame() {
+        if (!gameUpdater.hasInstalledGame()) {
+            showFirstInstallScreen("The city package is not installed yet.")
+            return
+        }
+        gameLoaded = true
+        setContentView(gameView)
+        gameView.loadUrl(GAME_HOME_URL)
+    }
+
+    private fun showFirstInstallScreen(error: String? = null) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView =
+            TextView(this).apply {
+                this.text = value
+                textSize = size
+                setTextColor(color)
+                gravity = Gravity.CENTER
+                if (bold) typeface = Typeface.DEFAULT_BOLD
+            }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(26), dp(28), dp(26), dp(28))
+            setBackgroundColor(Color.rgb(8, 10, 26))
+        }
+        root.addView(text("NEXUS RP", 30f, Color.WHITE, true),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(text("YOUR CITY. YOUR STORY.", 11f, Color.rgb(185, 171, 255), true),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(9)
+            })
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(24), dp(22), dp(22))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(20, 23, 48))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(76, 65, 133))
+            }
+        }
+        root.addView(card, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(34)
+        })
+        card.addView(text("INSTALLING THE CITY", 17f, Color.WHITE, true))
+        card.addView(text("Map  •  buildings  •  characters  •  vehicles  •  textures",
+            13f, Color.rgb(190, 190, 214)),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+            })
+
+        firstInstallStatus = text(error ?: "Preparing the game world…", 14f, Color.WHITE, true)
+        card.addView(firstInstallStatus, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(25)
+        })
+        firstInstallProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(147, 119, 255))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(55, 55, 83))
+        }
+        card.addView(firstInstallProgress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(12)).apply {
+            topMargin = dp(14)
+        })
+        firstInstallDetail = text(
+            if (error == null) "The first install downloads and verifies the current world package. Your files stay on this device for future launches."
+            else "Check your internet connection and available storage, then retry. Existing installed files are kept safe.",
+            12f, Color.rgb(171, 171, 199)
+        )
+        card.addView(firstInstallDetail, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(16)
+        })
+        firstInstallButton = Button(this).apply {
+            text = if (error == null) "DOWNLOADING…" else "RETRY DOWNLOAD"
+            isAllCaps = false
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(110, 83, 221))
+                cornerRadius = dp(12).toFloat()
+            }
+            isEnabled = error != null && !initialInstallRunning.get()
+            setOnClickListener { startInitialInstall() }
+        }
+        card.addView(firstInstallButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)).apply {
+            topMargin = dp(22)
+        })
+        root.addView(text("No Google sign-in or Play Services required. Online play needs internet.",
+            11f, Color.rgb(132, 132, 162)),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(22)
+            })
+        setContentView(root)
+    }
+
+    private fun startInitialInstall() {
+        if (!initialInstallRunning.compareAndSet(false, true)) return
+        firstInstallButton?.apply {
+            isEnabled = false
+            text = "DOWNLOADING…"
+        }
+        firstInstallStatus?.text = "Checking the game package…"
+        firstInstallDetail?.text = "Connecting to the NEXUS RP asset server."
+
+        updateExecutor.execute {
+            try {
+                val update = gameUpdater.checkForUpdate()
+                if (update == null) {
+                    if (!gameUpdater.hasInstalledGame()) {
+                        throw IllegalStateException("The server has not published the game world package.")
+                    }
+                    runOnUiThread {
+                        initialInstallRunning.set(false)
+                        openInstalledGame()
+                    }
+                    return@execute
+                }
+
+                gameUpdater.ensureFreeSpace(update.totalBytes)
+                runOnUiThread {
+                    firstInstallStatus?.text = "Downloading the city and character data…"
+                    firstInstallDetail?.text = "Package size: " + formatBytes(update.totalBytes) +
+                        "  •  " + update.changedAssets.size + " files"
+                }
+
+                var lastUiUpdate = 0L
+                gameUpdater.applyUpdate(update, { Thread.currentThread().isInterrupted }) { done, total, file ->
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (done >= total || now - lastUiUpdate >= 180L) {
+                        lastUiUpdate = now
+                        val percent = if (total <= 0L) 1000 else ((done * 1000L) / total).toInt().coerceIn(0, 1000)
+                        val category = when {
+                            file.startsWith("data/") || file.startsWith("cities/") -> "Downloading map and city world…"
+                            file.startsWith("models/") -> "Downloading character and 3D models…"
+                            file.startsWith("materials/") || file.startsWith("assets/") -> "Downloading textures and graphics…"
+                            else -> "Downloading game files…"
+                        }
+                        runOnUiThread {
+                            firstInstallProgress?.progress = percent
+                            firstInstallStatus?.text = category
+                            firstInstallDetail?.text = formatBytes(done) + " / " + formatBytes(total) +
+                                "\n" + file.substringAfterLast('/')
+                        }
+                    }
+                }
+                runOnUiThread {
+                    initialInstallRunning.set(false)
+                    firstInstallStatus?.text = "City installed. Starting NEXUS RP…"
+                    firstInstallProgress?.progress = 1000
+                    openInstalledGame()
+                }
+            } catch (error: Exception) {
+                Log.e("NEXUS-RP-Installer", "Initial game download failed.", error)
+                runOnUiThread {
+                    initialInstallRunning.set(false)
+                    val reason = (error.message ?: error.javaClass.simpleName).take(240)
+                    showFirstInstallScreen("Game download failed")
+                    firstInstallDetail?.text = reason + "\nYour existing game files were not replaced. Tap retry when ready."
+                }
+            }
+        }
     }
 
     private fun checkForGameUpdate(force: Boolean = false) {
+        if (!gameLoaded) return
         val now = System.currentTimeMillis()
         if ((!force && now - lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS) || updatePromptShowing ||
             !updateCheckRunning.compareAndSet(false, true)) return

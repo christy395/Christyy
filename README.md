@@ -42,7 +42,11 @@ Civilian shifts are time-gated but do not yet verify completion of a physical ro
 
 ## Android app
 
-The Android APK bundles the game interface and Three.js engine. It runs inside an embedded Android WebView using a secure local app origin; it does not open Chrome or load the hosted game webpage. Large city data and optional models are fetched directly from the configured static asset origin when needed. Accounts, saved characters, realtime multiplayer, chat and other online services still require an internet connection. This is an embedded web-rendered game client, not a full native Kotlin rewrite of the 3D renderer.
+The Android APK is a lightweight launcher with an embedded WebView on a secure local app origin. It does not open Chrome or depend on Google sign-in, Google Play Services or Play Store distribution.
+
+On first launch, a native NEXUS RP installer downloads the current map, city data, character models, vehicles, materials, textures and other required game files from the static asset origin. Every downloaded file is checked against its SHA-256 digest before it is activated. World data is stored in private app storage and is reused between APK updates; later updates download only changed files.
+
+Accounts, saved characters, realtime multiplayer, chat and other online services still require an internet connection. The game package size is read from the published game-assets.json manifest and is shown in the installer and website download page. The 2–3 GiB full-content goal requires real map and character assets; the build does not add dummy files to inflate the size.
 
 The GitHub Actions workflow `Build NEXUS RP Android APK` produces a debug-signed testing APK and publishes it to the `android-latest` prerelease. It is not a Play Store release.
 

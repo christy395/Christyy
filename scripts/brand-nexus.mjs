@@ -25,6 +25,10 @@ html = html.replaceAll('Angled 3D driving view of Helsinki city centre', 'NEXUS 
 html = html.replaceAll('<span id="start-label">Let’s explore</span>', '<span id="start-label">Enter the city</span>');
 // Remove upstream analytics from this derivative; gameplay does not depend on it.
 html = html.replaceAll('<script defer src="https://morning-report.literate.workers.dev/a.js" data-site="worldhood.org"></script>', '');
+const androidDownloadCta = '<a id="nexus-apk-cta" href="/download.html" style="position:fixed;z-index:9999;top:14px;right:14px;padding:12px 16px;border-radius:12px;background:linear-gradient(120deg,#8066ef,#6048c6);color:#fff;font:800 12px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:.06em;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.3)">DOWNLOAD ANDROID APK</a>';
+if (!html.includes('id="nexus-apk-cta"')) {
+  html = replaceRequired(html, '</body>', androidDownloadCta + '\n</body>', 'Android APK download link');
+}
 write('index.html', html);
 
 // Keep the heavy city simulation paused while players use the account screen.
