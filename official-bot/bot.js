@@ -16,6 +16,7 @@ const ANNOUNCEMENT_CHANNEL = process.env.DISCORD_ANNOUNCEMENTS_CHANNEL_ID || "";
 const STAFF_ROLES = new Set((process.env.DISCORD_STAFF_ROLE_IDS || "").split(",").map(x => x.trim()).filter(Boolean));
 let lastEventId = 0;
 let polling = false;
+const chatCooldowns = new Map();
 let readyAt = null;
 let lastApiCheck = null;
 let lastApiError = null;
@@ -288,6 +289,11 @@ client.on("messageCreate", async message => {
     return;
   }
   if (!CHAT_CHANNEL || message.channelId !== CHAT_CHANNEL || !text || text.length > 160) return;
+  const now = Date.now();
+  const last = chatCooldowns.get(message.author.id) || 0;
+  if (now - last < 1000) return;
+  chatCooldowns.set(message.author.id, now);
+  if (chatCooldowns.size > 5000) for (const [id, at] of chatCooldowns) if (now - at > 60000) chatCooldowns.delete(id);
   try {
     await api("/api/integration/chat", { method: "POST", body: { from: senderName, text } });
   } catch (error) {
