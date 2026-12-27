@@ -3,15 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UPSTREAM="$ROOT/vendor/openrp"
 EXPECTED_OPENRP_COMMIT="c2029f087d2cfb69eb9950ce3c8e14a22f499e55"
-KEEP_WORKDIR="${NEXUS_KEEP_OPENRP_BUILD:-0}"
-if [[ "$KEEP_WORKDIR" == "1" ]]; then
-  WORK="$ROOT/.openrp-staging-build"
-  rm -rf "$WORK"
-  mkdir -p "$WORK"
-else
-  WORK="$(mktemp -d)"
-  trap 'rm -rf "$WORK"' EXIT
-fi
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 if [[ ! -f "$UPSTREAM/package.json" ]]; then
   echo "::error::OpenRP submodule is missing. Run: git submodule update --init vendor/openrp"
   exit 1
@@ -62,10 +55,4 @@ if (html.includes("<title>OpenRP")) throw new Error("Upstream product title rema
 console.log("Branded " + files.length + " generated text files for NEXUS RP.");
 NODE
 test -s "$OUT/index.html"
-if [[ "$KEEP_WORKDIR" == "1" ]]; then
-  rm -rf "$WORK/openrp/dist"
-  mkdir -p "$WORK/openrp/dist"
-  cp -R "$OUT"/. "$WORK/openrp/dist/"
-  echo "Prepared deployable NEXUS RP Worker source at $WORK/openrp"
-fi
 echo "NEXUS RP OpenRP web client built at $OUT"
