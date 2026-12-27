@@ -219,6 +219,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     <div class="nexus-hud-panel nexus-support-panel" id="nexus-support-panel">
       <div class="nexus-faction-kicker">Official NEXUS RP Community</div>
       <div class="nexus-support-section"><strong>Latest announcements</strong><div id="nexus-announcement-list" class="nexus-support-list">Loading announcements…</div></div>
+      <div class="nexus-support-section"><strong>Server status</strong><div id="nexus-server-status" class="nexus-support-list">Checking NEXUS RP…</div></div>
       <div class="nexus-support-section"><strong>Quick player guide</strong>
         <div class="nexus-support-list">
           <div>• Sign in and create your character before entering the city.</div>
@@ -355,7 +356,8 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     el("nexus-support-reply-send").disabled = data.ticket.status !== "open";
   }
   async function loadCommunity() {
-    const [announcements, tickets] = await Promise.all([api("/announcements"), api("/support")]);
+    const [health, announcements, tickets] = await Promise.all([api("/health"), api("/announcements"), api("/support")]);
+    el("nexus-server-status").textContent = health.ok ? "Operational · " + health.onlinePlayers + " online · configured connection cap " + health.configuredPlayerLimit : "Service temporarily unavailable.";
     const announcementRoot = el("nexus-announcement-list");
     announcementRoot.replaceChildren();
     for (const item of (announcements.announcements || []).slice(0, 5)) {
