@@ -281,6 +281,10 @@ async function api(req,env,url){
         await env.DB.prepare("UPDATE nexus_support_tickets SET discord_thread_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(threadId,id).run();
         return respond({ok:true});
       }
+      if(action==="close"&&method==="POST"){
+        await env.DB.prepare("UPDATE nexus_support_tickets SET status='closed',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(id).run();
+        return respond({ok:true,status:"closed"});
+      }
       if(action==="messages"&&method==="POST"){
         const b=await bodyJson(req),sender=cleanText(b.senderName,40),body=cleanText(b.body,1500);
         if(!sender||body.length<1)return fail(400,"A sender and message are required.");
@@ -355,6 +359,7 @@ async function api(req,env,url){
       return respond({ticket,messages:rows.results||[]});
     }
     if(isMessages&&method==="POST"){
+      if(ticket.status!=="open")return fail(409,"This support ticket is closed.");
       const b=await bodyJson(req),body=cleanText(b.body,1500);
       if(body.length<1)return fail(400,"Enter a message.");
       if(!await rateLimit(req,env,"support-reply:"+uid))return fail(429,"Too many replies. Please try again later.");
