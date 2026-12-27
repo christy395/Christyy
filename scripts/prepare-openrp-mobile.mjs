@@ -88,15 +88,15 @@ await patch('client/ui.ts', (source) => {
     'Low mode reduces scene detail and is recommended for mobile devices.');
 });
 await patch('index.html', (source) => {
-  source = replaceOnce(source, '    <link rel="canonical" href="https://openrp.dev/" />\\n', '',
+  source = replaceOnce(source, '    <link rel="canonical" href="https://openrp.dev/" />' + String.fromCharCode(10), '',
     'remove upstream canonical domain');
-  return replaceOnce(source, '    <meta property="og:url" content="https://openrp.dev/" />\\n', '',
+  return replaceOnce(source, '    <meta property="og:url" content="https://openrp.dev/" />' + String.fromCharCode(10), '',
     'remove upstream social URL');
 });
 await patch('wrangler.jsonc', (source) => {
   source = replaceOnce(source, '"name": "openrp"', '"name": "nexus-rp-staging"', 'NEXUS staging Worker name');
   source = replaceOnce(source,
-    '  "routes": [\\n    { "pattern": "openrp.dev", "custom_domain": true },\\n    { "pattern": "www.openrp.dev", "custom_domain": true },\\n  ],\\n',
+    ['  "routes": [', '    { "pattern": "openrp.dev", "custom_domain": true },', '    { "pattern": "www.openrp.dev", "custom_domain": true },', '  ],'].join(String.fromCharCode(10)) + String.fromCharCode(10),
     '',
     'remove upstream custom-domain routes');
   source = replaceOnce(source, '"SERVER_NAME": "OpenRP | Union District"',
