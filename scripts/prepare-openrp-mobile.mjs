@@ -88,9 +88,9 @@ await patch('client/ui.ts', (source) => {
     'Low mode reduces scene detail and is recommended for mobile devices.');
 });
 await patch('index.html', (source) => {
-  source = replaceRegexOnce(source, /^    <link rel="canonical" href="https:\/\/openrp\.dev\/" \/> \r?\n/gm, '',
+  source = replaceRegexOnce(source, /^    <link rel="canonical" href="https:\/\/openrp\.dev\/" \/>\r?\n/gm, '',
     'remove upstream canonical domain');
-  return replaceRegexOnce(source, /^    <meta property="og:url" content="https:\/\/openrp\.dev\/" \/> \r?\n/gm, '',
+  return replaceRegexOnce(source, /^    <meta property="og:url" content="https:\/\/openrp\.dev\/" \/>\r?\n/gm, '',
     'remove upstream social URL');
 });
 await patch('wrangler.jsonc', (source) => {
