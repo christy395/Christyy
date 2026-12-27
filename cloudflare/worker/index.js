@@ -221,7 +221,7 @@ async function queueBotEvent(env,type,payload){
     .bind(type,JSON.stringify(payload)).run();
 }
 function cleanText(value,max){
-  return String(value||"").replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g,"").trim().slice(0,max);
+  return String(value||"").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,"").trim().slice(0,max);
 }
 
 async function api(req,env,url){
@@ -268,7 +268,7 @@ async function api(req,env,url){
       await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:reporter,targetName:target,source:"discord"}});
       return respond({ok:true,id,type,subject,reporterName:reporter,targetName:target});
     }
-    const ticketMatch=/^\\/api\\/integration\\/tickets\\/([0-9a-f-]{36})(?:\\/(thread|messages))?$/i.exec(path);
+    const ticketMatch=/^\/api\/integration\/tickets\/([0-9a-f-]{36})(?:\/(thread|messages))?$/i.exec(path);
     if(ticketMatch){
       const id=ticketMatch[1],action=ticketMatch[2]||"";
       const ticket=await env.DB.prepare("SELECT id,type,subject,body,reporter_name,target_name,status,discord_thread_id,created_at FROM nexus_support_tickets WHERE id=?").bind(id).first();
@@ -337,11 +337,11 @@ async function api(req,env,url){
     if(!subject||body.length<8)return fail(400,"Enter a subject and at least 8 characters of detail.");
     if(type==="player-report"&&!target)return fail(400,"Enter the reported character name.");
     const id=crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO nexus_support_tickets(id,source,character_id,reporter_name,target_name,type,subject,body) VALUES(?,'game',?,?,?,?,?,?,?)").bind(id,p.character.id,p.character.name,target,type,subject,body).run();
+    await env.DB.prepare("INSERT INTO nexus_support_tickets(id,source,character_id,reporter_name,target_name,type,subject,body) VALUES(?,'game',?,?,?,?,?,?)").bind(id,p.character.id,p.character.name,target,type,subject,body).run();
     await queueBotEvent(env,"ticket.created",{ticket:{id,type,subject,body,reporterName:p.character.name,targetName:target,source:"game"}});
     return respond({ok:true,id,status:"open"},201);
   }
-  const supportTicket=/^\\/api\\/support\\/([0-9a-f-]{36})(?:\\/messages)?$/i.exec(path);
+  const supportTicket=/^\/api\/support\/([0-9a-f-]{36})(?:\/messages)?$/i.exec(path);
   if(supportTicket){
     if(!uid)return fail(401,"Please sign in again.");
     const p=await profile(env,uid);if(!p?.character)return fail(409,"Create a character first.");
