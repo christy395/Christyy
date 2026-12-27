@@ -42,7 +42,14 @@ jobs:
           cache: npm
           cache-dependency-path: vendor/openrp/package-lock.json
       - name: Build and validate NEXUS RP OpenRP client
-        run: bash scripts/build-openrp-migration.sh
+        run: NEXUS_KEEP_OPENRP_BUILD=1 bash scripts/build-openrp-migration.sh
+      - name: Validate packaged Cloudflare staging Worker
+        working-directory: .openrp-staging-build/openrp
+        run: |
+          set -euo pipefail
+          test -s wrangler.jsonc
+          test -s dist/index.html
+          npx wrangler deploy --dry-run --outdir /tmp/nexus-rp-staging-dry-run
       - name: Upload staged web client
         uses: actions/upload-artifact@v4
         with:
