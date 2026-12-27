@@ -23,7 +23,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nexus-openrp-web-\${{ github.ref }}
+  group: nexus-openrp-web-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   openrp-web:
