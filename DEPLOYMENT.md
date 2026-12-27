@@ -67,3 +67,20 @@ The in-app renderer uses Android WebView for the existing Three.js/WebGL client;
 - The D1 database is new and does not automatically copy records from a previous PostgreSQL deployment. If a previous live server contains accounts or progress, export and migrate the data before switching players. Existing bcrypt password hashes are not compatible with the new PBKDF2 hash format; a controlled password reset or re-enrolment would be required.
 - Never commit API tokens, database credentials or private keys.
 - Do not treat the connection cap as a performance result. Test with real client traffic and monitor Worker/Durable Object latency and usage.
+
+
+## Official Discord bot integration
+
+The official Discord bot runs as a separate Node.js 22 container under `official-bot/`. It integrates with the existing Worker and `CityRoom` Durable Object. It does not host or replace the game backend.
+
+Set the server-to-server credential as a Cloudflare Worker secret:
+
+```sh
+openssl rand -hex 32
+npx wrangler secret put BOT_SERVICE_TOKEN
+npx wrangler deploy
+```
+
+Use the same generated value as `NEXUS_BOT_SERVICE_TOKEN` in the bot runtime. Configure Discord credentials and channel IDs using `official-bot/.env.example`. Never commit the real values.
+
+See [official-bot/DEPLOYMENT.md](official-bot/DEPLOYMENT.md) for Discord setup, Docker and hosting instructions, and [official-bot/API.md](official-bot/API.md) for the integration endpoints. The BeenHost CRMP game plan is not a general Node/Docker host based on its published order flow. Blitz Cloud supports AMD64 Docker containers, but its free web-app tier sleeps after inactivity; use an always-on host for a persistent Discord Gateway connection.
