@@ -4,7 +4,7 @@ import {
   SlashCommandBuilder
 } from "discord.js";
 
-const required = ["DISCORD_BOT_TOKEN", "DISCORD_CLIENT_ID", "NEXUS_BOT_SERVICE_TOKEN"];
+const required = ["DISCORD_BOT_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_SUPPORT_CHANNEL_ID", "NEXUS_BOT_SERVICE_TOKEN"];
 for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
 
 const API = (process.env.NEXUS_API_URL || "https://nexus-rp-api.christygijo82.workers.dev").replace(/\/$/, "");
@@ -107,8 +107,10 @@ async function channelById(id) {
 }
 
 async function createTicketThread(ticket, sourceLabel = "New NEXUS RP ticket") {
+  const saved = await api("/api/integration/tickets/" + encodeURIComponent(ticket.id));
+  if (saved.discordThreadId) return;
   const channel = await channelById(SUPPORT_CHANNEL);
-  if (!channel || !channel.isTextBased() || !channel.threads) return;
+  if (!channel || !channel.isTextBased() || !channel.threads) throw new Error("The configured support channel is unavailable.");
   const thread = await channel.threads.create({
     name: ("ticket-" + ticket.id).slice(0, 100),
     autoArchiveDuration: 1440,
@@ -281,14 +283,14 @@ const healthServer = createServer((req, res) => {
     discordConnected: client.isReady(),
     readyAt,
     lastApiCheck,
-    lastApiError
+    apiHealthy: !lastApiError
   });
   res.writeHead(client.isReady() ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(body);
 });
 healthServer.listen(PORT, "0.0.0.0", () => console.log("NEXUS RP bot health endpoint listening on " + PORT));
 
-process.on("unhandledRejection", error => console.error("Unhandled promise rejection:", error));
+process.on("unhandledRejection", error => { console.error("Unhandled promise rejection:", error); process.exit(1); });
 process.on("uncaughtException", error => {
   console.error("Uncaught exception:", error);
   process.exit(1);
