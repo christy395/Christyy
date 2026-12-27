@@ -219,6 +219,15 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     <div class="nexus-hud-panel nexus-support-panel" id="nexus-support-panel">
       <div class="nexus-faction-kicker">Official NEXUS RP Community</div>
       <div class="nexus-support-section"><strong>Latest announcements</strong><div id="nexus-announcement-list" class="nexus-support-list">Loading announcements…</div></div>
+      <div class="nexus-support-section"><strong>Quick player guide</strong>
+        <div class="nexus-support-list">
+          <div>• Sign in and create your character before entering the city.</div>
+          <div>• Use Chat to communicate with connected players.</div>
+          <div>• Use Player support for account or gameplay help.</div>
+          <div>• Submit bugs instead of exploiting them; never share passwords or login tokens.</div>
+          <div>• The Android app needs internet for accounts and multiplayer.</div>
+        </div>
+      </div>
       <div class="nexus-support-section"><strong>Contact support or report an issue</strong>
         <select id="nexus-support-type">
           <option value="support">Player support</option>
