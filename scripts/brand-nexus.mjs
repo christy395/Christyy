@@ -33,7 +33,7 @@ write('index.html', html);
 
 // The APK loads the About route through the same local asset loader.
 // Keep it inside the published game package and clearly branded as NEXUS RP.
-let about = read('about/index.html');
+let about = read('public/about/index.html');
 about = about.replaceAll('<title>About — worldhood</title>', '<title>About — NEXUS RP</title>');
 about = about.replaceAll('content="Explore real cities on foot, by car, bicycle or scooter, and help build your own corner of the world."',
   'content="Learn about NEXUS RP, its 3D city foundation and current beta features."');
@@ -62,7 +62,7 @@ const nexusAboutBody = "<body>\n" +
   ' <footer>NEXUS RP · YOUR CITY. YOUR STORY.</footer>\n' +
   "</main>\n</body>";
 about = about.slice(0, aboutBodyStart) + nexusAboutBody + about.slice(aboutBodyEnd + '</body>'.length);
-write('about/index.html', about);
+write('public/about/index.html', about);
 
 // Keep the heavy city simulation paused while players use the account screen.
 // The online client starts the city only after a player is signed in.
