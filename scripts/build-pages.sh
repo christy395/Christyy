@@ -14,6 +14,7 @@ cp "$ROOT/scripts/build-game-manifest.mjs" "$WORK/build-game-manifest.mjs"
 cp "$ROOT/src/nexus-online.js" "$WORK/worldhood/src/nexus-online.js"
 cp -R "$ROOT/public/." "$WORK/worldhood/public/"
 node "$WORK/brand-nexus.mjs" "$WORK/worldhood"
+node "$ROOT/scripts/patch-game-startup.mjs" "$WORK/worldhood"
 node "$ROOT/scripts/tune-android-client.mjs" "$WORK/worldhood/src/main.js"
 cd "$WORK/worldhood"
 
