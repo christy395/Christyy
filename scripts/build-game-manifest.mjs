@@ -3,8 +3,8 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { relative, resolve, sep } from "node:path";
 
 const root = resolve(process.argv[2] || "dist");
-const rootFiles = new Set(["index.html", "favicon.svg", "nexus-icon.svg", "manifest.webmanifest", "apple-touch-icon.png"]);
-const runtimeFolders = new Set(["assets", "data", "models", "materials", "fonts"]);
+const rootFiles = new Set(["index.html", "favicon.svg", "nexus-icon.svg", "manifest.webmanifest", "apple-touch-icon.png", "THIRD_PARTY_LICENSES.txt"]);
+const runtimeFolders = new Set(["assets", "data", "models", "materials", "fonts", "about"]);
 const versionedRoots = new Set(["cities", "data", "models", "materials"]);
 const contentGroups = new Map();
 
@@ -46,6 +46,7 @@ const assets = (await collect(root)).sort((a, b) => a.url.localeCompare(b.url));
 if (!assets.some((asset) => asset.url === "/index.html")) throw new Error("Built game index.html is missing.");
 if (!assets.some((asset) => asset.url.startsWith("/data/"))) throw new Error("Default city data was not found in the build.");
 if (!assets.some((asset) => asset.url === "/cities/index.json")) throw new Error("The city index was not found in the build.");
+if (!assets.some((asset) => asset.url === "/about/index.html")) throw new Error("The NEXUS RP about page was not found in the build.");
 const totalBytes = assets.reduce((sum, asset) => sum + asset.size, 0);
 for (const asset of assets) {
   const path = asset.url.slice(1);
