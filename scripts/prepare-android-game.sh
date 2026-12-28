@@ -21,6 +21,8 @@ const required = [
   "/data/city.pack",
   "/data/buildings3d-index.json",
   "/cities/index.json",
+  "/about/index.html",
+  "/THIRD_PARTY_LICENSES.txt",
 ];
 for (const path of required) {
   if (!manifest.assets?.some((asset) => asset.url === path)) {
