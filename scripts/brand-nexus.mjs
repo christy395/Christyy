@@ -31,6 +31,39 @@ if (!html.includes('id="nexus-apk-cta"')) {
 }
 write('index.html', html);
 
+// The APK loads the About route through the same local asset loader.
+// Keep it inside the published game package and clearly branded as NEXUS RP.
+let about = read('about/index.html');
+about = about.replaceAll('<title>About — worldhood</title>', '<title>About — NEXUS RP</title>');
+about = about.replaceAll('content="Explore real cities on foot, by car, bicycle or scooter, and help build your own corner of the world."',
+  'content="Learn about NEXUS RP, its 3D city foundation and current beta features."');
+about = about.replaceAll('<meta name="theme-color" content="#f3f0e9">', '<meta name="theme-color" content="#08131b">');
+about = about.replaceAll('<meta property="og:site_name" content="Worldhood">', '<meta property="og:site_name" content="NEXUS RP">');
+about = about.replaceAll('<meta property="og:title" content="About Worldhood">', '<meta property="og:title" content="About NEXUS RP">');
+about = about.replaceAll('<meta property="og:description" content="check out some hoods, then build your own.">',
+  '<meta property="og:description" content="NEXUS RP — your city, your story.">');
+about = about.replaceAll('<meta property="og:url" content="https://worldhood.org/about/">',
+  '<meta property="og:url" content="https://nexus-rp.pages.dev/about/">');
+about = about.replaceAll('<script defer src="https://morning-report.literate.workers.dev/a.js" data-site="worldhood.org"></script>', '');
+const aboutBodyStart = about.indexOf('<body>');
+const aboutBodyEnd = about.lastIndexOf('</body>');
+if (aboutBodyStart < 0 || aboutBodyEnd < aboutBodyStart) throw new Error('Could not find the About page body.');
+const nexusAboutBody = "<body>\n" +
+  "<main>\n" +
+  ' <a class="brand" href="/"><img src="/favicon.svg" width="38" height="38" alt="">NEXUS RP</a>\n' +
+  ' <h1>Your city. Your story.</h1>\n' +
+  ' <p class="lead"><strong>Welcome to NEXUS RP, an experimental 3D roleplay game for Android and the web.</strong></p>\n' +
+  ' <p>Explore the city, drive or walk through its streets, create a character and discover the roleplay systems as they develop.</p>\n' +
+  ' <div class="cta"><a class="primary" href="/">Enter the city</a><a class="secondary" href="/download.html">Android download</a></div>\n' +
+  ' <h2>About the game</h2>\n' +
+  ' <p>NEXUS RP combines a browser-based 3D city with account onboarding, saved characters, shared player presence, city chat and starter roleplay activities. The online experience is in beta and features are still being developed.</p>\n' +
+  ' <h2>Open-source foundation</h2>\n' +
+  ' <p>The 3D city foundation uses the open-source <a href="https://github.com/worldhood/worldhood">Worldhood project</a>. NEXUS RP adds its own game identity, Android app, account services and roleplay systems. Third-party software and asset credits are available in the <a href="/THIRD_PARTY_LICENSES.txt">open-source notices</a>.</p>\n' +
+  ' <footer>NEXUS RP · YOUR CITY. YOUR STORY.</footer>\n' +
+  "</main>\n</body>";
+about = about.slice(0, aboutBodyStart) + nexusAboutBody + about.slice(aboutBodyEnd + '</body>'.length);
+write('about/index.html', about);
+
 // Keep the heavy city simulation paused while players use the account screen.
 // The online client starts the city only after a player is signed in.
 let loading = read('src/loading-screen.js');
