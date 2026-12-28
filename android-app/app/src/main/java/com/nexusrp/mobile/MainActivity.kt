@@ -52,17 +52,41 @@ class MainActivity : android.app.Activity() {
         WebViewAssetLoader.Builder()
             .setDomain(APP_ASSET_DOMAIN)
             .addPathHandler("/", WebViewAssetLoader.PathHandler { path ->
-                val relativePath = path.removePrefix("/")
-                if (relativePath.isBlank() || relativePath.split('/').any { it == ".." }) {
+                val requestedPath = path.removePrefix("/")
+                val candidates = when {
+                    requestedPath.isBlank() -> listOf("index.html")
+                    requestedPath.endsWith("/") -> listOf(requestedPath + "index.html")
+                    !requestedPath.substringAfterLast('/').contains('.') -> listOf("$requestedPath/index.html", requestedPath)
+                    else -> listOf(requestedPath)
+                }
+                if (candidates.any { candidate ->
+                        candidate.startsWith("/") || candidate.contains('\\') ||
+                            candidate.split('/').any { it.isBlank() || it == "." || it == ".." }
+                    }) {
                     errorResponse(403, "Forbidden", "Invalid local game asset path.")
                 } else {
-                    try {
-                        val updated = gameUpdater.updatedFile(relativePath)
-                        val input = if (updated != null) FileInputStream(updated) else assets.open("game/$relativePath")
-                        WebResourceResponse(mimeTypeFor(relativePath), encodingFor(relativePath), input)
-                    } catch (_: FileNotFoundException) {
+                    var resolvedPath: String? = null
+                    var input: java.io.InputStream? = null
+                    for (candidate in candidates) {
+                        val updated = gameUpdater.updatedFile(candidate)
+                        if (updated != null) {
+                            input = FileInputStream(updated)
+                            resolvedPath = candidate
+                            break
+                        }
+                        try {
+                            input = assets.open("game/$candidate")
+                            resolvedPath = candidate
+                            break
+                        } catch (_: FileNotFoundException) {
+                            // Try the next safe candidate, e.g. an extensionless directory route.
+                        }
+                    }
+                    if (input == null || resolvedPath == null) {
                         errorResponse(404, "Game asset not found",
-                            "A required NEXUS RP game file is missing from this app build: $relativePath")
+                            "A required NEXUS RP game file is missing: $requestedPath")
+                    } else {
+                        WebResourceResponse(mimeTypeFor(resolvedPath), encodingFor(resolvedPath), input)
                     }
                 }
             }).build()
