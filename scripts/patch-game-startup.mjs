@@ -13,33 +13,37 @@ function replaceRequired(source, before, after, label) {
 
 let main = await read("src/main.js");
 
-// Retry temporary network and server errors while loading the required city package.
-main = replaceRequired(
-  main,
-  "async function json(url,{cache='default'}={}){const r=await fetch(url,{cache,headers:{Accept:'application/json'}});const missing=r.ok&&/text\\/html/i.test(r.headers.get('content-type')||'');if(!r.ok||missing)throw Object.assign(Error(\`Could not load \${url} (\${missing?404:r.status})\`),{status:missing?404:r.status});return r.json();}",
-  "async function fetchGameAsset(url,init){let lastError;for(let attempt=0;attempt<3;attempt++){try{const response=await fetch(url,init);if(response.ok||![408,425,429,500,502,503,504].includes(response.status))return response;lastError=new Error('Could not load '+url+' ('+response.status+')');}catch(error){lastError=error;}if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*(attempt+1)));}throw new Error('Network request failed for '+url+': '+(lastError?.message||'connection interrupted'),{cause:lastError});}\nasync function json(url,{cache='default'}={}){const r=await fetchGameAsset(url,{cache,headers:{Accept:'application/json'}});const missing=r.ok&&/text\\/html/i.test(r.headers.get('content-type')||'');if(!r.ok||missing)throw Object.assign(Error('Could not load '+url+' ('+(missing?404:r.status)+')'),{status:missing?404:r.status,url});return r.json();}",
-  "retry city JSON"
-);
+// Retry temporary network/server errors while required city data is loading.
+const jsonStart = main.indexOf("async function json(");
+if (jsonStart < 0) throw new Error("Could not find the city JSON loader.");
+const jsonEnd = main.indexOf("\n", jsonStart);
+if (jsonEnd < 0) throw new Error("Could not find the end of the city JSON loader.");
+const oldJson = main.slice(jsonStart, jsonEnd);
+if (!oldJson.includes("fetchGameAsset(")) {
+  const newJson = "async function fetchGameAsset(url,init){let lastError;for(let attempt=0;attempt<3;attempt++){try{const response=await fetch(url,init);if(response.ok||![408,425,429,500,502,503,504].includes(response.status))return response;lastError=new Error('Could not load '+url+' ('+response.status+')');}catch(error){lastError=error;}if(attempt<2)await new Promise(resolve=>setTimeout(resolve,450*(attempt+1)));}throw new Error('Network request failed for '+url+': '+(lastError?.message||'connection interrupted'));}\n" +
+    "async function json(url,{cache='default'}={}){const r=await fetchGameAsset(url,{cache,headers:{Accept:'application/json'}});const missing=r.ok&&/text\\/html/i.test(r.headers.get('content-type')||'');if(!r.ok||missing)throw Object.assign(Error('Could not load '+url+' ('+(missing?404:r.status)+')'),{status:missing?404:r.status,url});return r.json();}";
+  main = main.slice(0, jsonStart) + newJson + main.slice(jsonEnd);
+}
 
-main = replaceRequired(
-  main,
-  "async function unpack(url){const r=await fetch(url);if(!r.ok||/text\\/html/.test(r.headers.get('content-type')||''))throw Error(\`Could not load \${url} (\${r.ok?'a page came back, not the file':r.status})\`);const bytes=await r.arrayBuffer();",
-  "async function unpack(url){const r=await fetchGameAsset(url);if(!r.ok||/text\\/html/.test(r.headers.get('content-type')||''))throw Object.assign(Error('Could not load '+url+' ('+(r.ok?'a page came back, not the file':r.status)+')'),{status:r.status,url});const bytes=await r.arrayBuffer();",
-  "retry packed city data"
-);
+const unpackLine = main.split("\n").find((line) => line.startsWith("async function unpack(url)"));
+if (!unpackLine) throw new Error("Could not find the packed city-data loader.");
+if (!unpackLine.includes("fetchGameAsset(url)")) {
+  const updatedUnpack = unpackLine.replace("const r=await fetch(url)", "const r=await fetchGameAsset(url)");
+  if (updatedUnpack === unpackLine) throw new Error("Could not patch the packed city-data request.");
+  main = main.replace(unpackLine, updatedUnpack);
+}
 
-// The Helsinki pavilions are part of the startup path; retry a temporary model request failure.
+// Retry the essential Helsinki pavilion model if a transient request fails.
 main = replaceRequired(
   main,
   "new GLTFLoader().loadAsync('/models/senate-pavilions.glb')",
-  "(async()=>{let lastError;for(let attempt=0;attempt<3;attempt++){try{return await new GLTFLoader().loadAsync('/models/senate-pavilions.glb');}catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));}}throw new Error('Could not load /models/senate-pavilions.glb: '+(lastError?.message||'browser asset request failed'),{cause:lastError});})()",
+  "(async()=>{let lastError;for(let attempt=0;attempt<3;attempt++){try{return await new GLTFLoader().loadAsync('/models/senate-pavilions.glb');}catch(error){lastError=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));}}throw new Error('Could not load /models/senate-pavilions.glb: '+(lastError?.message||'browser asset request failed'));})()",
   "retry required Helsinki model"
 );
-
 await write("src/main.js", main);
 
 let resilience = await read("src/game-resilience.js");
-// Three.js/XHR may reject with a ProgressEvent. Show its URL and status rather than "[object Event]".
+// Three.js/XHR may reject with a ProgressEvent instead of an Error.
 resilience = replaceRequired(
   resilience,
   "const detail=String(error?.message||error||'Unknown error');",
