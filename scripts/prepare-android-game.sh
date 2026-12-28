@@ -13,6 +13,13 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 cp "$ROOT/dist/game-assets.json" "$DEST/game-assets.json"
 
+# Keep small static help/legal routes in the APK as a compatibility fallback.
+# The full asset manifest also contains them for fresh installs and delta updates.
+mkdir -p "$DEST/about"
+cp "$ROOT/dist/about/index.html" "$DEST/about/index.html"
+cp "$ROOT/dist/about/cities-map.svg" "$DEST/about/cities-map.svg"
+cp "$ROOT/dist/THIRD_PARTY_LICENSES.txt" "$DEST/THIRD_PARTY_LICENSES.txt"
+
 node --input-type=module - "$DEST/game-assets.json" <<'NODE'
 import { readFile } from "node:fs/promises";
 const manifest = JSON.parse(await readFile(process.argv[2], "utf8"));
