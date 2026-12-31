@@ -29,6 +29,29 @@ const androidDownloadCta = '<a id="nexus-apk-cta" href="/download.html" style="p
 if (!html.includes('id="nexus-apk-cta"')) {
   html = replaceRequired(html, '</body>', androidDownloadCta + '\n</body>', 'Android APK download link');
 }
+// Replace the remaining upstream-facing copy and links in the playable home screen.
+html = html.replaceAll('src="/favicon.svg"', 'src="/nexus-icon.svg"');
+html = html.replaceAll('Helsinki Centre', 'NEXUS CITY');
+html = html.replaceAll('HELSINKI CENTRE', 'NEXUS CITY');
+html = html.replaceAll('HELSINKI CENTRE', 'NEXUS CITY');
+html = html.replaceAll('SENAATINTORI', 'NEXUS CENTRAL');
+html = html.replaceAll('FREE ROAM', 'LIVE CITY');
+html = html.replaceAll('CURRENTLY EXPLORING', 'YOUR LOCATION');
+html = html.replaceAll('City map', 'World map');
+html = html.replaceAll('City Map', 'World Map');
+html = html.replaceAll('Around the cathedral.', 'Explore the city.');
+html = html.replaceAll('Back to Helsinki', 'Return to NEXUS CITY');
+html = html.replaceAll('Helsinki, from Helsinki.', 'The NEXUS city experience.');
+html = html.replaceAll('City © Helsinki · Routes © HSL 2026 · CC BY 4.0', 'NEXUS RP · YOUR CITY. YOUR STORY.');
+html = html.replaceAll('An open-source project accidentally initiated by <span id="boot-creator"><a href="https://www.linkedin.com/in/lassesaari/" target="_blank" rel="noreferrer">Lasse</a></span>. Contributors welcome!', 'NEXUS RP is an independent roleplay game project.');
+html = html.replaceAll('<a href="https://github.com/worldhood/worldhood" target="_blank" rel="noreferrer">GitHub ↗</a><span aria-hidden="true">·</span><a href="https://discord.gg/c6SaPvxhJG" target="_blank" rel="noreferrer">Discord ↗</a><span aria-hidden="true">·</span><a href="https://www.linkedin.com/in/lassesaari/" target="_blank" rel="noreferrer">Message me ↗</a><span aria-hidden="true">·</span><a href="/about/">About</a>', '<a href="/about/">About NEXUS</a><span aria-hidden="true">·</span><a href="/download.html">Android app</a><span aria-hidden="true">·</span><a href="/THIRD_PARTY_LICENSES.txt">Credits & licenses</a>');
+html = html.replaceAll('Start building on GitHub ↗', 'Learn about NEXUS RP ↗');
+html = html.replaceAll('Join us on Discord ↗', 'Return to the city ↗');
+html = html.replaceAll('An open-source city playground to drive, walk, cycle and explore.', 'A multiplayer roleplay city. Create your character, meet other players and build your story.');
+html = html.replaceAll('check out some hoods, then build your own.', 'YOUR CITY. YOUR STORY.');
+html = html.replaceAll('check out some hoods,<br />then build your own.', 'YOUR CITY.<br />YOUR STORY.');
+// Give the existing game shell a distinct NEXUS identity without replacing its city engine.
+html = html.replaceAll('<span class="brand-name">NEXUS RP</span><span class="brand-light">ROLEPLAY CITY</span>', '<span class="brand-name">NEXUS RP</span><span class="brand-light">LIVE THE CITY</span>');
 write('index.html', html);
 
 // The APK loads the About route through the same local asset loader.
@@ -296,6 +319,36 @@ const bootUiCss = `
  #intro.boot-screen .boot-tagline{font-size:27px!important;line-height:1.08!important}
 }
 `;
-write('src/nexus-brand.css', css.trimStart() + "\n" + bootUiCss);
+const nexusIdentityCss = `
+/* Distinct NEXUS RP city interface — not the upstream Worldhood visual theme. */
+:root{--nexus-ink:#08131b;--nexus-panel:#101d29;--nexus-cyan:#17c7d4;--nexus-gold:#e6b96a}
+#app .topbar{background:linear-gradient(180deg,rgba(5,15,24,.94),rgba(5,15,24,.72))!important;border-bottom:1px solid rgba(23,199,212,.22)!important;backdrop-filter:blur(12px)}
+#app .topbar .wordmark{display:flex;align-items:center;gap:10px;padding:7px 12px;border:1px solid rgba(23,199,212,.24);border-radius:12px;background:rgba(9,24,34,.92);text-decoration:none}
+#app .topbar .brand-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;background:linear-gradient(145deg,#18cbd5,#087f91);overflow:hidden}
+#app .topbar .brand-icon img{width:27px;height:27px;object-fit:contain}
+#app .topbar .brand-name{color:#f5fbfc!important;font-weight:900;letter-spacing:.12em}
+#app .topbar nav .nav-btn,#app .topbar nav .icon-btn{border:1px solid rgba(125,188,199,.22)!important;border-radius:9px!important;background:rgba(12,30,42,.88)!important;color:#eaf8fa!important}
+#app .topbar nav .nav-btn:hover,#app .topbar nav .icon-btn:hover{border-color:var(--nexus-cyan)!important;background:rgba(13,57,68,.94)!important}
+#intro.boot-screen{background:linear-gradient(145deg,rgba(5,18,29,.98),rgba(9,31,43,.97) 58%,rgba(8,23,34,.98))!important;border:1px solid rgba(23,199,212,.38)!important;border-radius:22px!important;box-shadow:0 26px 90px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.06)!important}
+#intro.boot-screen:before{content:"NEXUS ROLEPLAY NETWORK";display:block;margin:0 0 18px;color:#4dd9df;font:800 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.28em}
+#intro.boot-screen .boot-brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+#intro.boot-screen .boot-brand .brand-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:linear-gradient(145deg,#17c7d4,#08788a);box-shadow:0 8px 22px rgba(0,190,204,.22)}
+#intro.boot-screen .boot-brand .brand-icon img{width:36px;height:36px;object-fit:contain}
+#intro.boot-screen .boot-brand .brand-name{color:#fff!important;font-size:23px;font-weight:950;letter-spacing:.13em}
+#intro.boot-screen .boot-tagline{max-width:480px;color:#f4fbfc!important;font-size:clamp(30px,4.5vw,46px)!important;font-weight:900!important;letter-spacing:-.055em!important;line-height:1.02!important}
+#intro.boot-screen .boot-place-label{color:#61dce1!important;font-size:10px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+#intro.boot-screen .start-picker{border-color:rgba(23,199,212,.24)!important;background:rgba(8,28,40,.88)!important}
+#intro.boot-screen #boot-title{color:#fff!important}
+#intro.boot-screen .primary-btn{background:linear-gradient(110deg,#17c7d4,#087f91)!important;border:1px solid rgba(153,247,250,.5)!important;box-shadow:0 9px 24px rgba(0,185,196,.2)!important}
+#intro.boot-screen .primary-btn:hover{background:linear-gradient(110deg,#43dce2,#0a9aaa)!important}
+#intro.boot-screen .boot-footer{border-color:rgba(23,199,212,.2)!important}
+#intro.boot-screen .boot-footer a{color:#65dce2!important}
+#app .dashboard .journey .eyebrow{color:#3dcbd4!important}
+#app .dashboard .status-dot{background:#20d5aa!important;box-shadow:0 0 0 4px rgba(32,213,170,.12)!important}
+#app .dashboard .speedometer{border-color:rgba(23,199,212,.25)!important}
+#app .location-tag{color:#e6f5f6!important}
+@media(max-width:700px){#app .topbar .wordmark{padding:5px 8px}#app .topbar .brand-icon{width:29px;height:29px}#app .topbar .brand-name{font-size:12px!important}#intro.boot-screen:before{margin-bottom:11px}}
+`;
+write('src/nexus-brand.css', css.trimStart() + "\n" + bootUiCss + "\n" + nexusIdentityCss);
 
 console.log('NEXUS RP branding applied to', root);
