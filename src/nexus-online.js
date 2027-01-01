@@ -36,6 +36,7 @@ const css = `
 .nexus-hud{position:fixed;z-index:10010;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));width:min(310px,calc(100vw - 20px));padding:0;border:1px solid rgba(187,169,255,.3);border-radius:14px;background:rgba(13,17,35,.94);color:#f2f0ff;font:12px Inter,system-ui,sans-serif;box-shadow:0 8px 26px rgba(0,0,0,.34)}
 .nexus-hud[hidden]{display:none!important}.nexus-hud:not(.expanded){width:210px}.nexus-hud.expanded{width:min(310px,calc(100vw - 20px))}.nexus-hud-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:7px 9px 7px 13px}.nexus-hud-brand-wrap{display:flex;align-items:center;gap:9px;min-width:0}.nexus-hud-mark{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;border-radius:9px;background:linear-gradient(145deg,#8066ef,#5743b3);color:#fff;font-size:15px;font-weight:950}.nexus-hud-brand{display:block;color:#fff;font-weight:900;font-size:11px;letter-spacing:.13em}.nexus-hud-status{display:block;margin-top:3px;color:#7fdfbc;font-size:9px;font-weight:750;letter-spacing:.07em}.nexus-hud-toggle{width:35px;height:35px;padding:0!important;border-radius:9px!important;background:#242744!important;border-color:#414365!important;font-size:17px!important;line-height:1}
 .nexus-hud-content{padding:0 11px 11px;border-top:1px solid rgba(183,169,255,.14)}.nexus-hud-content[hidden]{display:none!important}.nexus-hud-meta{margin:10px 1px;color:#d7d1f0;font-size:11px;font-weight:650;line-height:1.5}.nexus-level-card{margin:9px 0 11px;padding:10px 11px;border:1px solid rgba(177,158,255,.2);border-radius:9px;background:#181d37}.nexus-level-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.nexus-level-row strong{color:#c7b9ff;font-size:10px;letter-spacing:.13em}.nexus-level-row span{color:#aeb0cc;font-size:10px;font-variant-numeric:tabular-nums}.nexus-level-track{height:6px;margin-top:8px;overflow:hidden;border-radius:8px;background:#303452}.nexus-level-track span{display:block;width:0;height:100%;border-radius:8px;background:linear-gradient(90deg,#7056df,#b6a3ff);transition:width .25s}.nexus-level-next{display:block;margin-top:6px;color:#9296b8;font-size:9px}.nexus-hud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.nexus-hud button{min-height:36px;padding:8px 9px;font-size:10px}.nexus-hud-panel{display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(177,158,255,.18)}.nexus-hud-panel.open{display:block}.nexus-hud select{width:100%;padding:9px;border-radius:8px;background:#0c1124;color:#fff;border:1px solid #393d60}.nexus-hud small{display:block;color:#a1a4c2;line-height:1.5;margin-top:6px}.nexus-chat-log{height:112px;overflow:auto;background:#0b1020;border-radius:8px;padding:8px;margin:8px 0;color:#d9e8f5;white-space:pre-wrap}.nexus-chat-form{display:flex;gap:6px}.nexus-chat-form input{min-width:0;flex:1;border:1px solid #383d5d;border-radius:8px;background:#0b1020;color:white;padding:8px}
+.nexus-support-panel{max-height:48vh;overflow:auto;padding-right:3px}.nexus-support-section{margin:10px 0;padding:9px;border:1px solid #363a59;border-radius:9px;background:#171c34}.nexus-support-section>strong{display:block;color:#e8e3ff;font-size:11px;margin-bottom:8px}.nexus-support-panel input,.nexus-support-panel textarea,.nexus-support-panel select{box-sizing:border-box;width:100%;margin:5px 0;padding:9px;border:1px solid #393e60;border-radius:8px;background:#0c1124;color:#edf4f4;font:12px/1.45 Inter,system-ui,sans-serif}.nexus-support-panel textarea{min-height:62px;resize:vertical}.nexus-support-list{display:grid;gap:6px;color:#aeb0cc;font-size:10px}.nexus-support-list button{width:100%;text-align:left;background:#202541;border-color:#3a3d5b}.nexus-support-thread{max-height:120px;overflow:auto;white-space:pre-wrap;color:#c9c8df;font-size:10px;line-height:1.5}.nexus-support-panel button:disabled{opacity:.5;cursor:default}
 .nexus-faction-panel{max-height:45vh;overflow:auto;padding-right:3px}.nexus-faction-kicker{margin:2px 0 9px;color:#aaa0d9;font-size:9px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}.nexus-faction-current{padding:10px 11px;margin:0 0 10px;border-left:3px solid #947cf0;background:#1b2040;color:#f4efff}.nexus-faction-current strong{display:block;font-size:13px;letter-spacing:.02em}.nexus-faction-current small{display:block;margin-top:3px;color:#b6b5d0}.nexus-faction-note{box-sizing:border-box;width:100%;min-height:54px;resize:vertical;padding:9px;border:1px solid #393e60;border-radius:8px;background:#0c1124;color:#edf4f4;font:12px/1.45 Inter,system-ui,sans-serif}.nexus-faction-list{display:grid;gap:7px;margin-top:9px}.nexus-faction-card{padding:10px 11px;border:1px solid #363a59;border-radius:8px;background:#171c34}.nexus-faction-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.nexus-faction-card h3{margin:2px 0 5px;color:#f0f0fa;font-size:14px;font-weight:750;letter-spacing:-.01em}.nexus-faction-card p{margin:4px 0;color:#adb0cb;font-size:11px;line-height:1.45}.nexus-faction-type{color:#b7a5ff;font-size:9px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.nexus-faction-status{flex-shrink:0;padding:4px 6px;border:1px solid #4a4d6c;border-radius:4px;color:#cbc6e8;font-size:9px;letter-spacing:.04em;text-transform:uppercase}.nexus-faction-card button{margin-top:7px;padding:7px 10px;background:linear-gradient(135deg,#8066ef,#6149cb);color:#fff;font-size:10px}.nexus-faction-card button:disabled{background:#292d47;color:#9699b8;cursor:default}.nexus-faction-feedback{min-height:17px;margin-top:6px;color:#c7b9ff;font-size:11px}.nexus-faction-admin{margin-top:12px;padding-top:10px;border-top:1px solid #393d5b}.nexus-faction-review{padding:9px 0;border-bottom:1px solid #303451}.nexus-faction-review strong{display:block;color:#f0effb;font-size:12px}.nexus-faction-review p{margin:4px 0;color:#b5b6cc;font-size:11px;line-height:1.4}.nexus-family-panel{max-height:45vh;overflow:auto;padding-right:3px}.nexus-family-card,.nexus-family-current,.nexus-admin-account{margin:8px 0;padding:10px 11px;border:1px solid #363a59;border-radius:9px;background:#171c34}.nexus-family-card h3{margin:2px 0 5px;color:#f0f0fa;font-size:14px}.nexus-family-card p,.nexus-admin-account p{margin:4px 0;color:#adb0cb;font-size:11px;line-height:1.45}.nexus-family-current{border-left:3px solid #947cf0;background:#1b2040}.nexus-family-current strong{display:block;color:#f4efff;font-size:13px}.nexus-family-current small{display:block;margin-top:4px;color:#b6b5d0}.nexus-family-form{display:grid;gap:7px;margin:8px 0;padding:10px;border:1px solid #454267;border-radius:9px;background:#1b2040}.nexus-family-form input,.nexus-family-form textarea,.nexus-admin-account input,.nexus-admin-account select{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #393e60;border-radius:7px;background:#0c1124;color:#edf4f4;font:12px Inter,system-ui,sans-serif}.nexus-family-form textarea{min-height:44px;resize:vertical}.nexus-family-feedback{min-height:18px;color:#c7b9ff;font-size:11px;line-height:1.4}.nexus-family-list,.nexus-family-members,.nexus-family-applications,.nexus-admin-accounts,.nexus-admin-families{display:grid;gap:7px}.nexus-family-card button,.nexus-family-current button,.nexus-family-form button,.nexus-admin-account button{margin-top:6px;padding:7px 9px;font-size:10px}.nexus-family-card button:disabled{background:#292d47;color:#9699b8}.nexus-family-review{padding:8px 0;border-bottom:1px solid #303451}.nexus-family-review p{margin:4px 0;color:#b5b6cc;font-size:11px;line-height:1.4}.nexus-family-review-actions{display:flex;gap:6px}.nexus-family-review-actions button{padding:6px 9px;font-size:10px}.nexus-org-work{margin:9px 0;padding:10px;border:1px solid #3b3e60;border-radius:9px;background:#1a203c}.nexus-org-work strong{color:#d2c7fb;font-size:11px}.nexus-admin-panel{max-height:48vh;overflow:auto;padding-right:3px}.nexus-admin-account strong{display:block;color:#f0effb;font-size:12px}.nexus-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}.nexus-admin-account button{width:100%}.nexus-faction-review-actions{display:flex;gap:6px}.nexus-faction-review-actions button{padding:6px 9px;font-size:10px}.nexus-faction-review-actions button.reject{background:#303550;color:#e3e9e7}
 @media(max-width:760px){.nexus-mobile-app-link{display:flex}.nexus-auth-layer{place-items:center;padding:10px;background:linear-gradient(125deg,rgba(5,8,20,.86),rgba(7,10,22,.76))}.nexus-auth-card{width:min(470px,100%);min-height:0;grid-template-columns:1fr;border-radius:17px}.nexus-auth-story{min-height:0;padding:18px 19px 15px;border-right:0;border-bottom:1px solid rgba(183,163,255,.16)}.nexus-auth-mark{gap:10px}.nexus-auth-symbol{width:37px;height:37px;font-size:19px}.nexus-auth-mark strong{font-size:13px}.nexus-auth-story-copy{margin:20px 0 0}.nexus-auth-story h1{margin:10px 0 8px;font-size:28px;line-height:1.02}.nexus-auth-story-copy>p{font-size:11px;line-height:1.5}.nexus-auth-details{gap:6px;margin-top:13px}.nexus-auth-details span{min-height:43px;padding:8px;font-size:9px}.nexus-auth-story-foot{display:none}.nexus-auth-side{padding:19px}.nexus-auth-side-head{margin-bottom:16px;padding-bottom:11px}.nexus-auth-side h2{font-size:22px}.nexus-auth-side p{margin-bottom:13px;font-size:11px}.nexus-auth-card label{margin-top:11px}.nexus-auth-card input{min-height:43px;padding:10px 12px}.nexus-auth-tabs{margin:2px 0 13px}.nexus-auth-submit{min-height:45px;margin-top:15px}.nexus-auth-note{margin-top:11px;font-size:9px}.nexus-hud{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:min(276px,calc(100vw - 16px));border-radius:12px}.nexus-hud:not(.expanded){width:min(188px,calc(100vw - 16px))}.nexus-hud.expanded{width:min(276px,calc(100vw - 16px))}.nexus-hud-head{min-height:46px}.nexus-hud-content{padding:0 9px 9px}.nexus-hud-actions{gap:6px}.nexus-hud button{min-height:35px}.nexus-hud-panel{max-height:44vh;overflow:auto}}
 @media(max-height:700px) and (max-width:760px){.nexus-auth-layer{place-items:start center}.nexus-auth-card{margin:auto}.nexus-auth-story-copy{margin:13px 0 0}.nexus-auth-story h1{font-size:24px}.nexus-auth-details{display:none}.nexus-auth-side{padding:14px 18px}.nexus-auth-side-head{margin-bottom:11px}.nexus-auth-side p{margin-bottom:9px}.nexus-auth-card label{margin-top:8px}.nexus-auth-card input{min-height:39px}.nexus-auth-tabs button{min-height:34px}}
@@ -159,7 +160,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     <div id="nexus-hud-content" class="nexus-hud-content" hidden>
     <div id="nexus-hud-meta" class="nexus-hud-meta"></div>
     <div class="nexus-level-card"><div class="nexus-level-row"><strong id="nexus-level-title">LEVEL 1</strong><span id="nexus-level-xp">0 / 500 XP</span></div><div class="nexus-level-track"><span id="nexus-level-fill"></span></div><small id="nexus-level-next" class="nexus-level-next">500 XP to Level 2</small></div>
-    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="families">Families</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" id="nexus-main-admin-button" data-panel="main-admin" hidden>Main Admin</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
+    <div class="nexus-hud-actions"><button type="button" data-panel="jobs">Civilian jobs</button><button type="button" class="secondary" data-panel="factions">Organizations</button><button type="button" class="secondary" data-panel="families">Families</button><button type="button" class="secondary" data-panel="chat">Chat</button><button type="button" class="secondary" data-panel="support">Community</button><button type="button" class="secondary" id="nexus-main-admin-button" data-panel="main-admin" hidden>Main Admin</button><button type="button" class="secondary" id="nexus-signout">Sign out</button></div>
     <div class="nexus-hud-panel" id="nexus-jobs-panel">
       <select id="nexus-job-select"></select><small id="nexus-job-description">Choose a civilian job.</small>
       <div class="nexus-hud-actions" style="margin-top:8px"><button type="button" id="nexus-job-start">Start shift</button><button type="button" class="secondary" id="nexus-job-complete">Complete shift</button><button type="button" class="secondary" id="nexus-job-cancel">Cancel</button></div>
@@ -214,6 +215,37 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     <div class="nexus-hud-panel" id="nexus-chat-panel">
       <div id="nexus-chat-log" class="nexus-chat-log" aria-live="polite"></div>
       <form id="nexus-chat-form" class="nexus-chat-form"><input id="nexus-chat-input" maxlength="160" placeholder="Message the city…" autocomplete="off"><button type="submit">Send</button></form>
+    </div>
+    <div class="nexus-hud-panel nexus-support-panel" id="nexus-support-panel">
+      <div class="nexus-faction-kicker">Official NEXUS RP Community</div>
+      <div class="nexus-support-section"><strong>Latest announcements</strong><div id="nexus-announcement-list" class="nexus-support-list">Loading announcements…</div></div>
+      <div class="nexus-support-section"><strong>Server status</strong><div id="nexus-server-status" class="nexus-support-list">Checking NEXUS RP…</div></div>
+      <div class="nexus-support-section"><strong>Quick player guide</strong>
+        <div class="nexus-support-list">
+          <div>• Sign in and create your character before entering the city.</div>
+          <div>• Use Chat to communicate with connected players.</div>
+          <div>• Use Player support for account or gameplay help.</div>
+          <div>• Submit bugs instead of exploiting them; never share passwords or login tokens.</div>
+          <div>• The Android app needs internet for accounts and multiplayer.</div>
+        </div>
+      </div>
+      <div class="nexus-support-section"><strong>Contact support or report an issue</strong>
+        <select id="nexus-support-type">
+          <option value="support">Player support</option>
+          <option value="player-report">Player report</option>
+          <option value="bug">Bug report</option>
+        </select>
+        <input id="nexus-support-target" maxlength="40" placeholder="Reported character name (player reports only)">
+        <input id="nexus-support-subject" maxlength="100" placeholder="Subject">
+        <textarea id="nexus-support-body" maxlength="1500" placeholder="Explain what happened. Never include your password or login token."></textarea>
+        <button type="button" id="nexus-support-submit">Submit ticket</button>
+        <small id="nexus-support-feedback" role="status"></small>
+      </div>
+      <div class="nexus-support-section"><strong>Your support tickets</strong><div id="nexus-support-tickets" class="nexus-support-list">Loading tickets…</div></div>
+      <div class="nexus-support-section"><strong>Selected ticket</strong><div id="nexus-support-thread" class="nexus-support-thread">Select one of your tickets to view replies.</div>
+        <textarea id="nexus-support-reply" maxlength="1500" placeholder="Reply to staff…"></textarea>
+        <button type="button" id="nexus-support-reply-send" disabled>Send reply</button>
+      </div>
     </div>
     </div>`;
   document.body.append(hud);
@@ -311,6 +343,41 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     while (log.children.length > 20) log.firstChild.remove();
     log.scrollTop = log.scrollHeight;
   }
+  let selectedSupportTicketId = "";
+  async function loadSupportTicket(ticketId) {
+    selectedSupportTicketId = ticketId;
+    const data = await api("/support/" + encodeURIComponent(ticketId) + "/messages");
+    const lines = [
+      data.ticket.subject + " · " + data.ticket.status,
+      data.ticket.body,
+      ...(data.messages || []).map(item => item.sender_name + ": " + item.body)
+    ];
+    el("nexus-support-thread").textContent = lines.join("\n\n");
+    el("nexus-support-reply-send").disabled = data.ticket.status !== "open";
+  }
+  async function loadCommunity() {
+    const [health, announcements, tickets] = await Promise.all([api("/health"), api("/announcements"), api("/support")]);
+    el("nexus-server-status").textContent = health.ok ? "Operational · " + health.onlinePlayers + " online · configured connection cap " + health.configuredPlayerLimit : "Service temporarily unavailable.";
+    const announcementRoot = el("nexus-announcement-list");
+    announcementRoot.replaceChildren();
+    for (const item of (announcements.announcements || []).slice(0, 5)) {
+      const card = document.createElement("div");
+      card.textContent = "[" + item.type + "] " + item.title + " — " + item.body;
+      announcementRoot.append(card);
+    }
+    if (!announcementRoot.children.length) announcementRoot.textContent = "No recent announcements.";
+    const ticketRoot = el("nexus-support-tickets");
+    ticketRoot.replaceChildren();
+    for (const ticket of tickets.tickets || []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.ticketId = ticket.id;
+      button.textContent = ticket.subject + " · " + ticket.status + " · " + ticket.type;
+      ticketRoot.append(button);
+    }
+    if (!ticketRoot.children.length) ticketRoot.textContent = "You have not submitted any tickets yet.";
+  }
+
   function returnToAuth(message) {
     token = "";
     localStorage.removeItem(TOKEN_KEY);
@@ -349,6 +416,7 @@ export function createNexusOnline({ scene, getActor, getMode }) {
         return;
       }
       if (packet.type === "chat") chatLine(packet.from, packet.text);
+      if (packet.type === "announcement") chatLine("NEXUS RP · " + (packet.category || "announcement"), (packet.title || "Announcement") + " — " + (packet.text || ""));
     });
     nextSocket.addEventListener("close", (event) => {
       if (socket !== nextSocket || disposed || !token) return;
@@ -1063,7 +1131,53 @@ export function createNexusOnline({ scene, getActor, getMode }) {
     if (button.dataset.panel === "factions" && panel.classList.contains("open")) loadFactions().catch((error) => { el("nexus-faction-feedback").textContent = error.message; });
     if (button.dataset.panel === "families" && panel.classList.contains("open")) { familyRegistrarMode = false; loadFamilies().catch((error) => { el("nexus-family-feedback").textContent = error.message; }); }
     if (button.dataset.panel === "main-admin" && panel.classList.contains("open")) loadMainAdmin().catch((error) => { el("nexus-admin-feedback").textContent = error.message; });
+    if (button.dataset.panel === "support" && panel.classList.contains("open")) loadCommunity().catch((error) => { el("nexus-support-feedback").textContent = error.message; });
   }));
+  el("nexus-support-type").addEventListener("change", () => {
+    el("nexus-support-target").hidden = el("nexus-support-type").value !== "player-report";
+  });
+  el("nexus-support-target").hidden = true;
+  el("nexus-support-submit").addEventListener("click", async () => {
+    const button = el("nexus-support-submit");
+    button.disabled = true;
+    el("nexus-support-feedback").textContent = "Submitting your ticket…";
+    try {
+      const result = await api("/support", { method: "POST", body: JSON.stringify({
+        type: el("nexus-support-type").value,
+        subject: el("nexus-support-subject").value,
+        body: el("nexus-support-body").value,
+        targetName: el("nexus-support-target").value
+      }) });
+      el("nexus-support-subject").value = "";
+      el("nexus-support-body").value = "";
+      el("nexus-support-target").value = "";
+      el("nexus-support-feedback").textContent = "Ticket submitted: " + result.id;
+      await loadCommunity();
+    } catch (error) {
+      el("nexus-support-feedback").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+  el("nexus-support-tickets").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-ticket-id]");
+    if (!button) return;
+    try { await loadSupportTicket(button.dataset.ticketId); }
+    catch (error) { el("nexus-support-thread").textContent = error.message; }
+  });
+  el("nexus-support-reply-send").addEventListener("click", async () => {
+    if (!selectedSupportTicketId) return;
+    const button = el("nexus-support-reply-send");
+    button.disabled = true;
+    try {
+      await api("/support/" + encodeURIComponent(selectedSupportTicketId) + "/messages", {
+        method: "POST", body: JSON.stringify({ body: el("nexus-support-reply").value })
+      });
+      el("nexus-support-reply").value = "";
+      await loadSupportTicket(selectedSupportTicketId);
+    } catch (error) {
+      el("nexus-support-thread").textContent = error.message;
+      button.disabled = false;
+    }
+  });
   el("nexus-chat-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const input = el("nexus-chat-input");

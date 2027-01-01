@@ -1,0 +1,14 @@
+services:
+  nexus-rp-official-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexus-rp-official-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    init: true
+    security_opt:
+      - no-new-privileges:true

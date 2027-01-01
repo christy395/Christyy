@@ -1,0 +1,40 @@
+name: Validate NEXUS RP Official Bot
+on:
+  push:
+    branches: [feature/nexus-official-bot]
+    paths:
+      - "official-bot/**"
+      - "cloudflare/worker/index.js"
+      - "src/nexus-online.js"
+      - "wrangler.jsonc"
+      - ".github/workflows/validate-official-bot.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "official-bot/**"
+      - "cloudflare/worker/index.js"
+      - "src/nexus-online.js"
+      - "wrangler.jsonc"
+      - ".github/workflows/validate-official-bot.yml"
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check bot JavaScript syntax
+        working-directory: official-bot
+        run: node --check bot.js
+      - name: Install bot dependencies
+        working-directory: official-bot
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Check Cloudflare Worker syntax
+        run: node --check cloudflare/worker/index.js
+      - name: Check game client syntax
+        run: node --check src/nexus-online.js
+      - name: Build AMD64 Docker image
+        run: docker build --platform linux/amd64 -t nexus-rp-official-bot:ci ./official-bot

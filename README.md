@@ -50,6 +50,10 @@ Accounts, saved characters, realtime multiplayer, chat and other online services
 
 The GitHub Actions workflow `Build NEXUS RP Android APK` produces a debug-signed testing APK and publishes it to the `android-latest` prerelease. It is not a Play Store release.
 
+## Official community bot
+
+The official Discord bot and its authenticated game integration live in [official-bot/](official-bot/README.md). The bot uses the existing Worker, D1 database and CityRoom Durable Object; it does not replace the multiplayer backend. See the [bot deployment guide](official-bot/DEPLOYMENT.md), [API reference](official-bot/API.md) and [player FAQ](official-bot/FAQ.md).
+
 ## Deployment and capacity
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for Cloudflare setup and verification.
