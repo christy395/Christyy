@@ -1,0 +1,43 @@
+name: Validate NEXUS OpenRP migration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "vendor/openrp"
+      - ".gitmodules"
+      - "scripts/build-openrp-migration.sh"
+      - ".github/workflows/openrp-migration.yml"
+      - "MIGRATION_OPENRP.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  openrp-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out NEXUS RP repository
+        uses: actions/checkout@v6
+
+      - name: Fetch only the pinned OpenRP submodule
+        run: git submodule update --init vendor/openrp
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.x"
+          cache: npm
+          cache-dependency-path: vendor/openrp/package-lock.json
+
+      - name: Build and validate OpenRP source
+        run: bash scripts/build-openrp-migration.sh
+
+      - name: Upload staged web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-openrp-web-staging
+          path: dist-openrp/
+          if-no-files-found: error
+          retention-days: 7
